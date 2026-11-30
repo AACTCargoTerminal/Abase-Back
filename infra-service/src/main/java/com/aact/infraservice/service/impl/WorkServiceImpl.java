@@ -52,6 +52,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
     private static final int CARD_ROWS = 8;
     private static final int ORG_GAP = 1;
+    private static final int CARD_COLS = 3;
 
     @Override
     public ResponseDTO<?> getWorkM010_002(String date, String deptCode, String terminalCode,String approveFlag) {
@@ -4485,11 +4486,12 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             }
             OrgData data = new OrgData(repo);
             List<ExcelDTO.OrgDTO> groups = getOrg(data);
+            List<LinkedHashMap<String,LinkedHashMap<String,Integer>>>   total = getTotal(data);
             try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(ret.getData()));
                  ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
                 OrgRender ctx = new OrgRender(workbook);
                 if (groups.isEmpty()) throw new BizException("getOrgExcel", "조직 정보가 없습니다.");
-                drawOrg(ctx, groups, data);
+                drawOrg(ctx, groups, data,total);
                 workbook.write(bos);
                 byte[] result = bos.toByteArray();
                 ret.setData(result); // 템플릿이 아니라 생성된 파일 반환 (DTO setter 확인 필요)
@@ -4501,6 +4503,9 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     }
 
     private final class OrgData {
+        final List<Map<String, DbTypeDTO>> orgTotal;
+        final List<Map<String, DbTypeDTO>> deptTotal;
+        final List<Map<String,Object>> req;
         final List<Map<String, DbTypeDTO>> departments;
         final List<Map<String, DbTypeDTO>> teams;
         final Map<String, List<Map<String, DbTypeDTO>>> normalTeams = new HashMap<>();
@@ -4510,6 +4515,9 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         final Map<String, byte[]> images = new HashMap<>();
 
         OrgData(WorkRepo repo) {
+            req = orgRep();
+            orgTotal = orgRows(repo.getTotalHrorg());
+            deptTotal = orgRows(repo.getTotalHrDpt());
             departments = orgRows(repo.getHrdpt());
             teams = orgRows(repo.getAllRowTeams());
             for (var row : teams) {
@@ -4538,6 +4546,20 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         }
     }
 
+    private List<Map<String,Object>> orgRep(){
+        ResponseDTO<List<Map<String, Object>>> hrorg = clientService.get(ClientName.SYS,uriBuilder -> uriBuilder
+                .path("/sys/getBaseOds")
+                .queryParam("classCode", "HRORG")
+                .queryParam("codeName", "")
+                .build(),new ParameterizedTypeReference<ResponseDTO<List<Map<String, Object>>>>() {});
+        if(hrorg.getErrFlag().equals("Y")){
+            throw new BizException("orgRep", hrorg.getErrMsg());
+        }
+
+        return hrorg.getData().stream()
+                .filter(v->!Util.getStrChk(v.get("VALUE1_CHAR")).isEmpty()).toList();
+    }
+
     private List<Map<String, DbTypeDTO>> orgRows(DbDto dto) {
         if ("Y".equals(dto.getErrFlag())) throw new BizException("getOrg", dto.getErrMsg());
         return dto.getResult().get(0);
@@ -4563,10 +4585,47 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         return org.getTerminal() == null ? 1 : Math.max(1, org.getTerminal().size());
     }
     private int orgWidth(ExcelDTO.OrgDTO org) {
-        return Math.max(1, org.getTotalCount());
+        return Math.max(
+                visibleTeamWidth(org),
+                org.getTotalCount()
+        );
     }
     private int groupWidth(List<ExcelDTO.OrgDTO> list) {
         return list.stream().mapToInt(this::orgWidth).sum() + Math.max(0, list.size()-1)*ORG_GAP;
+    }
+
+    private List<LinkedHashMap<String,LinkedHashMap<String,Integer>>> getTotal(OrgData data){
+        List<LinkedHashMap<String,LinkedHashMap<String,Integer>>> ret = new ArrayList<>();
+
+        LinkedHashMap<String,LinkedHashMap<String,Integer>> orgMap = new LinkedHashMap<>();
+        LinkedHashMap<String,LinkedHashMap<String,Integer>> dptMap = new LinkedHashMap<>();
+
+        for(Map<String,DbTypeDTO> row : data.deptTotal){
+            String terminal = Util.getStrChk(row.get("CODE_CODE").getObj());
+            String name = Util.getStrChk(row.get("CODE_NAME").getObj());
+            int cnt = Util.getInteger(row.get("CNT").getObj());
+
+            dptMap.computeIfAbsent(terminal, k -> new LinkedHashMap<>())
+                    .merge(name, cnt, Integer::sum);
+        }
+
+        ret.add(dptMap);
+
+        for(Map<String,DbTypeDTO> row : data.orgTotal){
+            String terminal = Util.getStrChk(row.get("CODE_CODE").getObj());
+            String name = Util.getStrChk(row.get("CODE_NAME").getObj());
+            int cnt = Util.getInteger(row.get("CNT").getObj());
+
+            orgMap.computeIfAbsent(terminal, k -> new LinkedHashMap<>())
+                    .merge(name, cnt, Integer::sum);
+
+        }
+
+        ret.add(orgMap);
+
+
+
+        return ret;
     }
 
     private List<ExcelDTO.OrgDTO> getOrg(OrgData data) {
@@ -4643,7 +4702,12 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             }
             org.setTerminal(terminal);
             // 기존 배정 폭 유지: 형제 조직 전체 + 1열 간격. true/false는 출력 시 별도 행으로 처리.
-            org.setTotalCount(Math.max(org.getCol()*terminalCount(org), groupWidth(list)));
+            org.setTotalCount(
+                    Math.max(
+                            visibleTeamWidth(org),
+                            groupWidth(list)
+                    )
+            );
             return org;
         } finally {
             ancestors.remove(code);
@@ -4663,6 +4727,13 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     // 2. 엑셀 출력 전용 컨텍스트: Workbook 단위 캐시
     private record OrgStyleKey(int base, String color, int edges, boolean center, int size, boolean bold) {}
     private record OrgFontKey(int base, int size, boolean bold) {}
+    private record TableBorderKey(
+            int base,
+            BorderStyle top,
+            BorderStyle bottom,
+            BorderStyle left,
+            BorderStyle right
+    ) {}
     private final class OrgRender {
         final XSSFWorkbook workbook;
         final XSSFSheet sheet;
@@ -4671,6 +4742,8 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         final Map<OrgFontKey, XSSFFont> fonts = new HashMap<>();
         final Map<String, XSSFColor> colors = new HashMap<>();
         final Map<byte[], Integer> pictures = new IdentityHashMap<>();
+        private final Map<TableBorderKey, XSSFCellStyle> tableStyles
+                = new HashMap<>();
         OrgRender(XSSFWorkbook workbook) {
             this.workbook = workbook;
             sheet = workbook.getSheet("SHEET");
@@ -4721,66 +4794,388 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             cell.setCellStyle(style);
         }
         void border(int y1, int y2, int x1, int x2, String color) {
-            if (y2 < y1 || x2 < x1) return;
-            for (int y=y1; y<=y2; y++) {
-                for (int x=x1; x<=x2; x++) {
-                    int edges = (y==y1?1:0)|(y==y2?2:0)|(x==x1?4:0)|(x==x2?8:0);
-                    if (edges != 0 || !color.isEmpty()) style(cell(y,x), color, edges, false, 0, false);
-                }
-            }
+            borderCells(y1, y2, x1, x2, color);
         }
-        void header(int y1, int y2, int x1, int x2, String text, String color, int size) {
-            if (y1 != y2 || x1 != x2) sheet.addMergedRegion(new CellRangeAddress(y1,y2,x1,x2));
-            border(y1,y2,x1,x2,color);
-            Cell cell = cell(y1,x1);
+        void header(int y1, int y2, int x1, int x2,
+                    String text, String color, int size) {
+
+            CellRangeAddress region =
+                    new CellRangeAddress(y1, y2, x1, x2);
+
+            if (region.getNumberOfCells() > 1) {
+                sheet.addMergedRegion(region);
+            }
+
+            borderCells(y1, y2, x1, x2, color);
+
+            Cell cell = cell(y1, x1);
             cell.setCellValue(text);
-            style(cell,"",0,true,size,true);
+            style(cell, "", 0, true, size, true);
         }
         void text(int y, int x, String value) {
-            Cell cell = cell(y,x);
-            cell.setCellValue(value == null ? "" : value);
-            style(cell,"",0,true,0,false);
-        }
-    }
 
-    // 3. 조직도 배치. 기존 행 위치와 직원 8행 카드를 유지.
-    private void drawOrg(OrgRender c, List<ExcelDTO.OrgDTO> groups, OrgData data) {
-        int center = groupWidth(groups)/2;
-        c.header(2,4,Math.max(0,center-10),center+10,"대표이사 이선호","",12);
-        line(c,5,9,center,center,true,true);
-        drawPicture(c,c.picture(data.image("/IMG/ORGIMG/부사장.png")),center,9);
-        c.border(9,16,center,center,"");
-        c.text(14,center,"부사장 : 조경국");
-        c.text(15,center,"744-1310");
-        c.text(16,center,"010-5396-7552");
-        line(c,17,20,center,center,true,true);
-        branch(c,groups,0,20,center);
-        int x = 0;
-        for (var group : groups) {
-            int mid = x+orgWidth(group)/2;
-            if (group.getRepUser() == null) line(c,20,32,mid,mid,true,true);
-            else {
-                line(c,20,22,mid,mid,true,true);
-                card(c,group.getRepUser(),mid,22,true);
-                line(c,30,32,mid,mid,true,true);
+            sheet.addMergedRegion(
+                    new CellRangeAddress(
+                            y, y,
+                            x,
+                            x + CARD_COLS - 1
+                    )
+            );
+
+            Cell cell = cell(y, x);
+            cell.setCellValue(value == null ? "" : value);
+            style(cell, "", 0, true, 0, false);
+        }
+        void text2(int y1,int y2,int x1,int x2,String value,int size,boolean bold){
+            CellRangeAddress region =
+                    new CellRangeAddress(y1, y2, x1, x2);
+
+            if (region.getNumberOfCells() > 1) {
+                sheet.addMergedRegion(region);
             }
-            if (group.getSeq()==1) {
-                line(c,32,34,mid,mid,true,true);
-                c.header(34,34,x,x+orgWidth(group)-1,group.getName(),"#FFC000",8);
-                drawDepartmentBody(c,group,x,35);
-            } else {
-                var departments = children(group);
-                branch(c,departments,x,32,mid);
-                int dx=x;
-                for (var dept : departments) {
-                    int dm=dx+orgWidth(dept)/2;
-                    line(c,32,34,dm,dm,true,true);
-                    c.header(34,34,dx,dx+orgWidth(dept)-1,dept.getName(),"#FFC000",8);
-                    drawDepartmentBody(c,dept,dx,35);
-                    dx+=orgWidth(dept)+ORG_GAP;
+
+            Cell cell = cell(y1, x1);
+            cell.setCellValue(value);
+            style(cell, "", 0, true, size, bold);
+        }
+        void date(int lastX){
+            int y1 = 2;
+            int y2 = 4;
+
+            int x1 = lastX-6;
+            int x2 = lastX-1;
+            sheet.addMergedRegion(new CellRangeAddress(y1,y2,x1,x2));
+            LocalDate now = LocalDate.now();
+            String date = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
+            Cell cell = cell(y1,x1);
+            cell.setCellValue(date);
+            style(cell,"",0,true,10,true);
+        }
+        void borderCells(int y1, int y2,
+                         int x1, int x2,
+                         String color) {
+
+            if (y2 < y1 || x2 < x1) return;
+
+            for (int y = y1; y <= y2; y++) {
+                for (int x = x1; x <= x2; x++) {
+
+                    int edges =
+                            (y == y1 ? 1 : 0)
+                                    | (y == y2 ? 2 : 0)
+                                    | (x == x1 ? 4 : 0)
+                                    | (x == x2 ? 8 : 0);
+
+                    if (edges != 0 || !color.isEmpty()) {
+                        style(cell(y, x), color,
+                                edges, false, 0, false);
+                    }
                 }
             }
-            x+=orgWidth(group)+ORG_GAP;
+        }
+        void tableBorder(int y1, int y2, int x1, int x2) {
+
+            if (y2 < y1 || x2 < x1) return;
+
+            for (int y = y1; y <= y2; y++) {
+                for (int x = x1; x <= x2; x++) {
+
+                    Cell cell = cell(y, x);
+                    XSSFCellStyle base = (XSSFCellStyle) cell.getCellStyle();
+
+                    BorderStyle top =
+                            y == y1 ? BorderStyle.MEDIUM : BorderStyle.THIN;
+
+                    BorderStyle bottom =
+                            y == y2 ? BorderStyle.MEDIUM : BorderStyle.THIN;
+
+                    BorderStyle left =
+                            x == x1 ? BorderStyle.MEDIUM : BorderStyle.THIN;
+
+                    BorderStyle right =
+                            x == x2 ? BorderStyle.MEDIUM : BorderStyle.THIN;
+
+                    TableBorderKey key = new TableBorderKey(
+                            base.getIndex() & 0xffff,
+                            top, bottom, left, right
+                    );
+
+                    XSSFCellStyle style = tableStyles.computeIfAbsent(key, k -> {
+
+                        XSSFCellStyle s = workbook.createCellStyle();
+                        s.cloneStyleFrom(base);
+
+                        s.setBorderTop(top);
+                        s.setBorderBottom(bottom);
+                        s.setBorderLeft(left);
+                        s.setBorderRight(right);
+
+                        return s;
+                    });
+
+                    cell.setCellStyle(style);
+                }
+            }
+        }
+
+    }
+
+
+
+    // 3. 조직도 배치. 기존 행 위치와 직원 8행 카드를 유지.
+    private void drawOrg(
+            OrgRender c,
+            List<ExcelDTO.OrgDTO> groups,
+            OrgData data,
+            List<LinkedHashMap<String, LinkedHashMap<String, Integer>>> total
+    ) {
+        int totalLine = groupWidth(groups);
+        int center = totalLine / 2;
+        int cardX = center - CARD_COLS / 2;
+
+        int addLine = (int) total.get(0).values().stream()
+                .flatMap(v -> v.keySet().stream())
+                .distinct()
+                .count()
+                +
+                (int) total.get(1).values().stream()
+                        .flatMap(v -> v.keySet().stream())
+                        .distinct()
+                        .count()
+                ;
+        addLine = (int) Math.ceil(addLine * 1.5);
+
+        int branchY = 20 + addLine;
+        int repY = branchY + 2;
+        int deptBranchY = repY + CARD_ROWS + 2;
+        int deptHeaderY = deptBranchY + 2;
+        int deptBodyY = deptHeaderY + 1;
+
+        // 상단 제목
+        c.header(
+                2, 4,
+                Math.max(0, center - 10),
+                Math.min(totalLine - 1, center + 10),
+                Util.getStrChk(data.req.get(0).get("CODE_NAME"))
+                        + " "
+                        + Util.getStrChk(data.req.get(0).get("VALUE1_CHAR")),
+                "", 12
+        );
+
+        // 부사장 연결선
+        line(c, 5, 9, center, center, true, true);
+
+        // 부사장 사진 및 정보
+        drawPicture(
+                c,
+                c.picture(data.image("/IMG/ORGIMG/부사장.png")),
+                cardX, 9
+        );
+
+        c.border(9, 16, cardX, cardX + CARD_COLS - 1, "");
+
+        c.text(14, cardX,
+                Util.getStrChk(data.req.get(1).get("CODE_NAME"))
+                        + " : "
+                        + Util.getStrChk(data.req.get(1).get("VALUE1_CHAR")));
+
+        c.text(15, cardX,
+                Util.getStrChk(data.req.get(1).get("VALUE4_CHAR")));
+
+        c.text(16, cardX,
+                Util.getStrChk(data.req.get(1).get("VALUE3_CHAR")));
+
+        line(c, 17, branchY, center, center, true, true);
+
+        branch(c, groups, 0, branchY, center);
+
+        //통계처리 부서 현황 후 직급 현황
+        c.date(totalLine);
+        int deptSize = total.get(0).size();
+        int orgSize = total.get(1).size();
+        // 부서별 인원현황
+        int deptEnd = totalLine - 1;
+        int deptStart = deptEnd - (deptSize *2) -4;
+
+        c.header(5, 6, deptStart, deptEnd,
+                "부서별 인원현황", "#D9D9D9", 12);
+
+        Set<String> nameSet = new LinkedHashSet<>();
+        for(LinkedHashMap<String, Integer> array : total.get(0).values()){
+            nameSet.addAll(array.keySet());
+        }
+
+        c.text2(7,8,deptStart,deptStart+2,"구분",10,true);
+
+        int tmpRowStart = 9;
+        int tmpStart = deptStart+3;
+        boolean falseFlag = false;
+        LinkedHashMap<String,Integer> sumMap = new LinkedHashMap<>();
+        for(Map.Entry<String,LinkedHashMap<String, Integer>> row : total.get(0).entrySet()){
+            String terminal = row.getKey();
+            LinkedHashMap<String, Integer> array = row.getValue();
+            c.text2(7,8,tmpStart,tmpStart+1,terminal,10,true);
+            tmpRowStart = 9;
+            int tmpSum = 0;
+            for (String name : nameSet) {
+                if(!falseFlag){
+                    c.text2(tmpRowStart,tmpRowStart+1,deptStart,deptStart+2,name,10,false);
+                }
+
+                int value = array.getOrDefault(name,0);
+                c.text2(tmpRowStart,tmpRowStart+1,tmpStart,tmpStart+1,String.valueOf(value),10,false);
+                sumMap.put(name, Optional.ofNullable(sumMap.get(name)).orElse(0) + value);
+                tmpSum+=value;
+                tmpRowStart+=2;
+            }
+            if(!falseFlag){
+                c.text2(tmpRowStart,tmpRowStart+1,deptStart,deptStart+2,"합계",10,true);
+            }
+            c.text2(tmpRowStart,tmpRowStart+1,tmpStart,tmpStart+1,String.valueOf(tmpSum),10,true);
+
+            falseFlag = true;
+            tmpStart+=2;
+        }
+
+        c.text2(7,8,deptEnd-1,deptEnd,"계",10,true);
+        tmpRowStart = 9;
+        int sum = 0;
+        for (String name : nameSet) {
+
+            c.text2(tmpRowStart,tmpRowStart+1,deptEnd-1,deptEnd,String.valueOf(sumMap.get(name)),10,false);
+            sum+=sumMap.get(name);
+            tmpRowStart+=2;
+        }
+        c.text2(tmpRowStart,tmpRowStart+1,deptEnd-1,deptEnd,String.valueOf(sum),10,true);
+
+        c.tableBorder(7,tmpRowStart+1,deptStart,deptEnd);
+
+        // 직급별 인원현황
+        int orgEnd = deptStart - ORG_GAP - 1;
+        int orgStart = orgEnd - (orgSize *2 ) -4;
+
+        c.header(5, 6, orgStart, orgEnd,
+                "직급별 인원현황", "#D9D9D9", 12);
+        nameSet = new LinkedHashSet<>();
+        for(LinkedHashMap<String, Integer> array : total.get(1).values()){
+            nameSet.addAll(array.keySet());
+        }
+
+        c.text2(7,8,orgStart,orgStart+2,"직급",10,true);
+
+        tmpStart = orgStart + 3;
+        falseFlag = false;
+        sumMap = new LinkedHashMap<>();
+
+        for(Map.Entry<String,LinkedHashMap<String, Integer>> row : total.get(1).entrySet()){
+            String terminal = row.getKey();
+            LinkedHashMap<String, Integer> array = row.getValue();
+            c.text2(7,8,tmpStart,tmpStart+1,terminal,10,true);
+            tmpRowStart = 9;
+            int tmpSum = 0;
+            for (String name : nameSet) {
+                if(!falseFlag){
+                    c.text2(tmpRowStart,tmpRowStart+1,orgStart,orgStart+2,name,10,false);
+                }
+
+                int value = array.getOrDefault(name,0);
+                c.text2(tmpRowStart,tmpRowStart+1,tmpStart,tmpStart+1,String.valueOf(value),10,false);
+                sumMap.put(name, Optional.ofNullable(sumMap.get(name)).orElse(0) + value);
+                tmpSum+=value;
+                tmpRowStart+=2;
+            }
+            if(!falseFlag){
+                c.text2(tmpRowStart,tmpRowStart+1,orgStart,orgStart+2,"합계",10,true);
+            }
+            c.text2(tmpRowStart,tmpRowStart+1,tmpStart,tmpStart+1,String.valueOf(tmpSum),10,true);
+
+            falseFlag = true;
+            tmpStart+=2;
+        }
+
+        c.text2(7,8,orgEnd-1,orgEnd,"계",10,true);
+        tmpRowStart = 9;
+        sum = 0;
+        for (String name : nameSet) {
+
+            c.text2(tmpRowStart,tmpRowStart+1,orgEnd-1,orgEnd,String.valueOf(sumMap.get(name)),10,false);
+            sum+=sumMap.get(name);
+            tmpRowStart+=2;
+        }
+        c.text2(tmpRowStart,tmpRowStart+1,orgEnd-1,orgEnd,String.valueOf(sum),10,true);
+        c.tableBorder(7,tmpRowStart+1,orgStart,orgEnd);
+
+        int x = 0;
+
+        for (var group : groups) {
+
+            int width = orgWidth(group);
+            int mid = x + width / 2;
+            int repX = mid - CARD_COLS / 2;
+
+            // 그룹 관리자
+            if (group.getRepUser() == null) {
+
+                line(c, branchY, deptBranchY,
+                        mid, mid, true, true);
+
+            } else {
+
+                line(c, branchY, repY,
+                        mid, mid, true, true);
+
+                card(c, group.getRepUser(), repX, repY, true);
+
+                line(c, repY + CARD_ROWS, deptBranchY,
+                        mid, mid, true, true);
+            }
+
+            // 단일 부서
+            if (group.getSeq() == 1) {
+
+                line(c, deptBranchY, deptHeaderY,
+                        mid, mid, true, true);
+
+                c.header(
+                        deptHeaderY, deptHeaderY,
+                        x, x + width - 1,
+                        group.getName(),
+                        "#FFC000", 8
+                );
+
+                drawDepartmentBody(c, group, x, deptBodyY);
+
+            } else {
+
+                // 복수 부서
+                var departments = children(group);
+
+                branch(c, departments, x, deptBranchY, mid);
+
+                int dx = x;
+
+                for (var dept : departments) {
+
+                    int deptWidth = orgWidth(dept);
+                    int dm = dx + deptWidth / 2;
+
+                    line(c, deptBranchY, deptHeaderY,
+                            dm, dm, true, true);
+
+                    c.header(
+                            deptHeaderY, deptHeaderY,
+                            dx, dx + deptWidth - 1,
+                            dept.getName(),
+                            "#FFC000", 8
+                    );
+
+                    drawDepartmentBody(c, dept, dx, deptBodyY);
+
+                    dx += deptWidth + ORG_GAP;
+                }
+            }
+
+            x += width + ORG_GAP;
         }
     }
 
@@ -4901,85 +5296,215 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         return drawChildren(c, linked, childX, branchY + 1);
     }
     private int visibleTeamWidth(ExcelDTO.OrgDTO org) {
-        return Math.max(1,org.getCol())*terminalCount(org);
+        return Math.max(1, org.getCol())
+                * CARD_COLS
+                * terminalCount(org);
     }
     private record OrgLinePoint(int col,int dx) {}
     private int comparePoint(OrgLinePoint a,OrgLinePoint b) {
         int cmp=Integer.compare(a.col(),b.col());
         return cmp!=0?cmp:Integer.compare(a.dx(),b.dx());
     }
-    private OrgLinePoint teamCenter(OrgRender c,int x,int width) {
-        double total=0;
-        for(int i=x;i<x+width;i++) total+=c.sheet.getColumnWidthInPixels(i);
-        double remaining=total/2.0;
-        for(int i=x;i<x+width;i++) {
-            double w=c.sheet.getColumnWidthInPixels(i);
-            if(remaining<w || i==x+width-1)
-                return new OrgLinePoint(i,(int)Math.round(remaining*Units.EMU_PER_PIXEL));
-            remaining-=w;
+    private OrgLinePoint teamCenter(
+            OrgRender c, int x, int width
+    ) {
+        int firstCol = x;
+        int endCol = x + width;
+
+        double total = 0;
+
+        for (int i = firstCol; i < endCol; i++) {
+            total += c.sheet.getColumnWidthInPixels(i);
         }
-        return new OrgLinePoint(x,0);
+
+        double remaining = total / 2.0;
+
+        for (int i = firstCol; i < endCol; i++) {
+
+            double w = c.sheet.getColumnWidthInPixels(i);
+
+            if (remaining < w || i == endCol - 1) {
+                return new OrgLinePoint(
+                        i,
+                        (int) Math.round(
+                                remaining * Units.EMU_PER_PIXEL
+                        )
+                );
+            }
+
+            remaining -= w;
+        }
+
+        return new OrgLinePoint(firstCol, 0);
     }
-    private void teamLine(OrgRender c,int y1,int y2,OrgLinePoint p1,OrgLinePoint p2) {
-        if(y1==y2 && comparePoint(p1,p2)==0) return;
-        XSSFClientAnchor a=new XSSFClientAnchor();
-        a.setCol1(p1.col()); a.setCol2(p2.col());
-        a.setRow1(y1); a.setRow2(y2);
-        a.setDx1(p1.dx()); a.setDx2(p2.dx());
-        XSSFSimpleShape shape=c.drawing.createSimpleShape(a);
+    private void teamLine(
+            OrgRender c,
+            int y1, int y2,
+            OrgLinePoint p1,
+            OrgLinePoint p2
+    ) {
+        if (y1 == y2 && comparePoint(p1, p2) == 0) {
+            return;
+        }
+
+        XSSFClientAnchor a = new XSSFClientAnchor();
+
+        a.setCol1(p1.col());
+        a.setCol2(p2.col());
+
+        a.setRow1(y1);
+        a.setRow2(y2);
+
+        a.setDx1(p1.dx());
+        a.setDx2(p2.dx());
+
+        XSSFSimpleShape shape = c.drawing.createSimpleShape(a);
+
         shape.setShapeType(ShapeTypes.LINE);
-        shape.setLineStyleColor(0,0,0);
+        shape.setLineStyleColor(0, 0, 0);
         shape.setLineWidth(1.5);
     }
-    private int drawChildren(OrgRender c, List<ExcelDTO.OrgDTO> list, int x, int y) {
-        int next=y;
+    private int drawChildren(
+            OrgRender c,
+            List<ExcelDTO.OrgDTO> list,
+            int x, int y
+    ) {
+        int next = y;
+
         for (var child : list) {
-            int width=visibleTeamWidth(child);
-            c.header(y,y,x,x+width-1,child.getName(),"#FCD5B4",8);
-            next=Math.max(next,drawBody(c,child,x,y+1));
-            x+=orgWidth(child)+ORG_GAP;
+
+            int width = visibleTeamWidth(child);
+            int totalWidth = orgWidth(child);
+
+            c.header(
+                    y, y,
+                    x, x + width - 1,
+                    child.getName(),
+                    "#FCD5B4", 8
+            );
+
+            next = Math.max(
+                    next,
+                    drawBody(c, child, x, y + 1)
+            );
+
+            x += totalWidth + ORG_GAP;
         }
+
         return next;
     }
-    private int drawUsers(OrgRender c, ExcelDTO.OrgDTO org, int x, int y) {
+    private int drawUsers(
+            OrgRender c,
+            ExcelDTO.OrgDTO org,
+            int x, int y
+    ) {
         var terminal = org.getTerminal();
+
         if (terminal == null || terminal.isEmpty()) return y;
-        int cols=Math.max(1,org.getCol());
-        boolean multi=terminal.size()>1;
-        int maxRows=terminal.values().stream().mapToInt(v->(v.size()+cols-1)/cols).max().orElse(0);
-        int start=y+(multi?1:0);
-        int end=start+maxRows*CARD_ROWS;
+
+        int cols = Math.max(1, org.getCol());
+        int width = cols * CARD_COLS;
+
+        boolean multi = terminal.size() > 1;
+
+        int maxRows = terminal.values().stream()
+                .mapToInt(v -> (v.size() + cols - 1) / cols)
+                .max()
+                .orElse(0);
+
+        int start = y + (multi ? 1 : 0);
+        int end = start + maxRows * CARD_ROWS;
+
         for (var entry : terminal.entrySet()) {
-            if (multi) c.header(y,y,x,x+cols-1,entry.getKey(),"#FDE9D9",8);
-            var users=entry.getValue();
-            for (int i=0;i<users.size();i++) card(c,users.get(i),x+i%cols,start+(i/cols)*CARD_ROWS,false);
-            if (end>start) c.border(start,end-1,x,x+cols-1,"");
-            x+=cols;
+
+            if (multi) {
+                c.header(y, y, x, x + width - 1,
+                        entry.getKey(), "#FDE9D9", 8);
+            }
+
+            var users = entry.getValue();
+
+            for (int i = 0; i < users.size(); i++) {
+
+                card(c, users.get(i),
+                        x + (i % cols) * CARD_COLS,
+                        start + (i / cols) * CARD_ROWS,
+                        false);
+            }
+
+            if (end > start) {
+                c.border(start, end - 1,
+                        x, x + width - 1, "");
+            }
+
+            x += width;
         }
+
         return end;
     }
-    private void card(OrgRender c, ExcelDTO.OrgUserDTO user, int x, int y, boolean border) {
-        drawPicture(c,c.picture(user.getImg()),x,y);
-        if (border) c.border(y,y+7,x,x,"");
-        c.text(y+5,x,user.getOrgName());
-        c.text(y+6,x,user.getPhone());
-        c.text(y+7,x,user.getMobile());
+    private void card(
+            OrgRender c,
+            ExcelDTO.OrgUserDTO user,
+            int x, int y, boolean border
+    ) {
+
+        drawPicture(c, c.picture(user.getImg()), x, y);
+
+        if (border) {
+            c.border(y, y + 7, x, x + CARD_COLS - 1, "");
+        }
+
+        c.text(y + 5, x, user.getOrgName());
+        c.text(y + 6, x, user.getPhone());
+        c.text(y + 7, x, user.getMobile());
     }
     private double rowHeight(XSSFSheet sheet,int y) {
         Row row=sheet.getRow(y);
         return row==null?sheet.getDefaultRowHeightInPoints():row.getHeightInPoints();
     }
-    private void drawPicture(OrgRender c,int idx,int x,int y) {
-        if (idx<0) return;
-        int width=(int)Math.round(c.sheet.getColumnWidthInPixels(x)*Units.EMU_PER_PIXEL);
-        int top=(int)Math.round(rowHeight(c.sheet,y)*12700/2.0);
-        int bottom=(int)Math.round(rowHeight(c.sheet,y+4)*12700/2.0);
-        // 기존 여백 유지, 음수 dx2 대신 마지막 셀 내부 양수 좌표 사용.
-        int pad=Math.max(0,Math.min(top,(width-1)/2));
-        XSSFClientAnchor a=new XSSFClientAnchor();
-        a.setCol1(x); a.setCol2(x); a.setRow1(y); a.setRow2(y+4);
-        a.setDx1(pad); a.setDx2(width-pad); a.setDy1(top); a.setDy2(bottom);
-        c.drawing.createPicture(a,idx);
+    private void drawPicture(OrgRender c, int idx, int x, int y) {
+
+        if (idx < 0) return;
+
+        int firstCol = x;
+        int lastCol = x + CARD_COLS - 1;
+
+        int firstWidth = (int) Math.round(
+                c.sheet.getColumnWidthInPixels(firstCol)
+                        * Units.EMU_PER_PIXEL
+        );
+
+        int lastWidth = (int) Math.round(
+                c.sheet.getColumnWidthInPixels(lastCol)
+                        * Units.EMU_PER_PIXEL
+        );
+
+        int top = (int) Math.round(
+                rowHeight(c.sheet, y) * 12700 / 2.0
+        );
+
+        int bottom = (int) Math.round(
+                rowHeight(c.sheet, y + 4) * 12700 / 2.0
+        );
+
+        int pad = Math.min(top,
+                Math.min(firstWidth, lastWidth) / 2);
+
+        XSSFClientAnchor a = new XSSFClientAnchor();
+
+        a.setCol1(firstCol);
+        a.setCol2(lastCol);
+
+        a.setRow1(y);
+        a.setRow2(y + 4);
+
+        a.setDx1(pad);
+        a.setDx2(lastWidth - pad);
+
+        a.setDy1(top);
+        a.setDy2(bottom);
+
+        c.drawing.createPicture(a, idx);
     }
     private void branch(OrgRender c,List<ExcelDTO.OrgDTO> list,int x,int y,int parentCenter) {
         if (list.isEmpty()) return;
@@ -4988,21 +5513,21 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         int left=Math.min(first,parentCenter), right=Math.max(last,parentCenter);
         if (left!=right) line(c,y,y,left,right,true,true);
     }
-    private void line(OrgRender c,int y1,int y2,int x1,int x2,boolean center1,boolean center2) {
-        if (x1==x2 && y1==y2 && center1==center2) return;
-        XSSFClientAnchor a=new XSSFClientAnchor();
-        a.setCol1(x1); a.setCol2(x2); a.setRow1(y1); a.setRow2(y2);
-        // 기존 중앙 보정 +5px 유지. 셀 너비가 좁으면 범위 내부로 제한.
-        a.setDx1(center1?centerOffset(c.sheet,x1):0);
-        a.setDx2(center2?centerOffset(c.sheet,x2):0);
-        XSSFSimpleShape shape=c.drawing.createSimpleShape(a);
-        shape.setShapeType(ShapeTypes.LINE);
-        shape.setLineStyleColor(0,0,0);
-        shape.setLineWidth(1.5);
-    }
-    private int centerOffset(XSSFSheet sheet,int col) {
-        double width=sheet.getColumnWidthInPixels(col);
-        return (int)Math.round(Math.min(width,width/2.0+5.0)*Units.EMU_PER_PIXEL);
+    private void line(
+            OrgRender c,
+            int y1, int y2,
+            int x1, int x2,
+            boolean center1, boolean center2
+    ) {
+        OrgLinePoint p1 = center1
+                ? teamCenter(c, x1, 1)
+                : new OrgLinePoint(x1, 0);
+
+        OrgLinePoint p2 = center2
+                ? teamCenter(c, x2, 1)
+                : new OrgLinePoint(x2, 0);
+
+        teamLine(c, y1, y2, p1, p2);
     }
 
 

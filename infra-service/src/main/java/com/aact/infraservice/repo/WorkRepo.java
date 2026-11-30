@@ -1291,4 +1291,147 @@ public class WorkRepo extends BizBase {
         return callSql(sql);
     }
 
+    public DbDto getTotalHrDpt(){
+        String sql = """
+                SELECT	CODE_CODE
+                     , CODE_NAME
+                     , ORDER_SEQ
+                     , SUM(CNT) AS CNT
+                FROM	(
+                		SELECT	 '임원실'		CODE_NAME
+                    	, TCM.CODE_CODE
+                    	 ,	0	ORDER_SEQ
+                         , COUNT(TCM2.CODE_CODE) AS CNT
+                    FROM TCM_CODE_MASTER TCM
+                    JOIN TCM_CODE_MASTER TCM2
+                        ON NVL(TCM2.VALUE2_CHAR, '*') = TCM.CODE_CODE
+                        AND TCM2.USABLE_FLAG = 'Y'
+                        AND TCM2.CLASS_CODE = 'HRORG'
+                        AND TCM2.VALUE1_CHAR IS NOT NULL
+                    WHERE TCM.CLASS_CODE = 'TRMCD'
+                        AND TCM.USABLE_FLAG = 'Y'
+                    GROUP BY TCM.CODE_CODE
+                
+                    UNION	ALL
+                
+                    SELECT '임원실'	CODE_NAME
+                    	,	IUR.CODE_CODE
+                    	 ,	0	ORDER_SEQ
+                         , COUNT(*) AS CNT
+                    FROM TCM_INTRA_USER_RELATION IUR
+                    JOIN TCM_INTRA_USER_RELATION IUR2
+                        ON IUR.USER_SID = IUR2.USER_SID
+                        AND IUR2.CLASS_CODE = 'HRORG'
+                        AND IUR2.USABLE_FLAG = 'Y'
+                    JOIN TCM_CODE_MASTER TCM
+                        ON TCM.CODE_CODE = IUR2.CODE_CODE
+                        AND TCM.CLASS_CODE = 'HRORG'
+                        AND	TCM.VALUE1_NUMBER	>	0
+                        AND TCM.USABLE_FLAG = 'Y'
+                    WHERE IUR.CLASS_CODE = 'TRMCD'
+                    GROUP BY IUR.CODE_CODE
+                
+                    UNION	ALL
+                
+                
+                    SELECT	TCM.CODE_NAME
+                    	,	IUR2.CODE_CODE
+                    	,	TCM.ORDER_SEQ
+                    	,	COUNT(IUR.USER_SID)	AS CNT
+                    FROM	TCM_CODE_MASTER	TCM
+                    JOIN	TCM_CODE_MASTER	TCM2
+                    ON		TCM2.CLASS_CODE	=	'HRPAT'
+                    AND		TCM2.VALUE2_CHAR	=	TCM.CODE_CODE
+                    AND		TCM2.USABLE_FLAG	=	'Y'
+                    JOIN	(
+                            SELECT  T.*
+                                ,   ROW_NUMBER() OVER (
+                                        PARTITION BY T.USER_SID
+                                        ORDER BY NVL(T.VALUE1, '00010101') DESC,
+                                                 T.CREATED_TIME DESC
+                                    ) AS RN
+                            FROM    TCM_INTRA_USER_RELATION T
+                            WHERE   T.CLASS_CODE = 'HRPAT'
+                            AND     T.USABLE_FLAG = 'Y'
+                        )	IUR
+                     ON		IUR.RN	=	1
+                     AND	IUR.CODE_CODE	=	TCM2.CODE_CODE
+                    JOIN	TCM_INTRA_USER_RELATION		IUR2
+                    ON		IUR2.CLASS_CODE	=	'TRMCD'
+                    AND		IUR2.USER_SID	=	IUR.USER_SID
+                    WHERE	TCM.CLASS_CODE	=	'HRDPT'
+                    AND		TCM.USABLE_FLAG	=	'Y'
+                    AND		TCM.VALUE1_NUMBER	>	0
+                    GROUP BY	TCM.CODE_NAME
+                    		,	IUR2.CODE_CODE
+                    		,	TCM.ORDER_SEQ
+                )
+                GROUP BY CODE_CODE
+                       , CODE_NAME
+                       , ORDER_SEQ
+                ORDER BY ORDER_SEQ , CODE_CODE
+                """;
+
+        return callSql(sql);
+    }
+
+    public DbDto getTotalHrorg(){
+        String sql = """
+                SELECT CODE_CODE
+                     , CODE_NAME
+                     , ORDER_SEQ
+                     , SUM(CNT) AS CNT
+                FROM (
+                    SELECT TCM.CODE_CODE
+                         , TCM2.CODE_NAME
+                         , TCM2.ORDER_SEQ
+                         , COUNT(TCM2.CODE_CODE) AS CNT
+                    FROM TCM_CODE_MASTER TCM
+                    JOIN TCM_CODE_MASTER TCM2
+                        ON NVL(TCM2.VALUE2_CHAR, '*') = TCM.CODE_CODE
+                        AND TCM2.USABLE_FLAG = 'Y'
+                        AND TCM2.CLASS_CODE = 'HRORG'
+                        AND TCM2.VALUE1_CHAR IS NOT NULL
+                    WHERE TCM.CLASS_CODE = 'TRMCD'
+                        AND TCM.USABLE_FLAG = 'Y'
+                    GROUP BY TCM.CODE_CODE
+                           , TCM2.CODE_NAME
+                           , TCM2.ORDER_SEQ
+                
+                    UNION ALL
+                
+                    SELECT	NVL(IUR2.CODE_CODE,'T1')
+                        ,	TCM2.CODE_NAME
+                        ,	TCM2.ORDER_SEQ
+                        , COUNT(IUR.USER_SID) AS CNT
+                    FROM	TCM_CODE_MASTER		TCM
+                    JOIN	TCM_CODE_MASTER TCM2
+                    ON 		TCM2.CODE_CODE = NVL(TCM.VALUE5_CHAR, TCM.CODE_CODE)
+                    AND 	TCM2.CLASS_CODE = 'HRORG'
+                    AND 	TCM2.USABLE_FLAG = 'Y'
+                    LEFT
+                    JOIN	TCM_INTRA_USER_RELATION	IUR
+                    ON		IUR.CLASS_CODE	=	'HRORG'
+                    AND		IUR.CODE_CODE	=	TCM.CODE_CODE
+                    AND		IUR.USABLE_FLAG	=	'Y'
+                    LEFT
+                    JOIN	TCM_INTRA_USER_RELATION	IUR2
+                    ON		IUR2.CLASS_CODE	=	'TRMCD'
+                    AND		IUR2.USER_SID	=	IUR.USER_SID
+                    AND		IUR2.USABLE_FLAG	=	'Y'
+                    WHERE	TCM.CLASS_CODE	=	'HRORG'
+                    AND		TCM.VALUE1_CHAR	IS	NULL
+                    GROUP	BY	NVL(IUR2.CODE_CODE,'T1')
+                        ,	TCM2.CODE_NAME
+                        ,	TCM2.ORDER_SEQ
+                )
+                GROUP BY CODE_CODE
+                       , CODE_NAME
+                       , ORDER_SEQ
+                ORDER BY ORDER_SEQ , CODE_CODE
+                """;
+
+        return callSql(sql);
+    }
+
 }
