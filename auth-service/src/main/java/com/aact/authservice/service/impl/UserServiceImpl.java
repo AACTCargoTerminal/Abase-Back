@@ -1061,11 +1061,22 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                             }
                         }
                     }
-                    dbRet = repo.setUserRel(userSid,"HRPAT",Util.getStrChk(findHrpat.get("CODE_CODE")),
-                            "0000",userRow.getJoinDate(),"","",""
-                            ,info.getUserLang(),Util.getGUID(),info.getUserId(),info.getUserIpAddress(),info.getPgmId());
-                    if(dbRet.getErrFlag().equals("Y")){
-                        throw new BizException("setUserGroup", dbRet.getErrMsg());
+                    Map<String, DbTypeDTO> hrpatSelect = relDt.stream()
+                            .filter(v -> "HRPAT".equals(
+                                    Util.getStrChk(v.get("CLASS_CODE").getObj())
+                            ))
+                            .filter(v -> !Util.getStrChk(v.get("VALUE1").getObj()).isEmpty())
+                            .max(Comparator.comparing(
+                                    v -> Util.getStrChk(v.get("VALUE1").getObj())
+                            ))
+                            .orElse(null);
+                    if(hrpatSelect==null){
+                        dbRet = repo.setUserRel(userSid,"HRPAT",Util.getStrChk(findHrpat.get("CODE_CODE")),
+                                "0000",userRow.getJoinDate(),"","",""
+                                ,info.getUserLang(),Util.getGUID(),info.getUserId(),info.getUserIpAddress(),info.getPgmId());
+                        if(dbRet.getErrFlag().equals("Y")){
+                            throw new BizException("setUserGroup", dbRet.getErrMsg());
+                        }
                     }
 
                     dbRet = repo.setUserRel(userSid,"TRMCD",Util.getStrChk(findTrmcd.get("CODE_CODE")),
