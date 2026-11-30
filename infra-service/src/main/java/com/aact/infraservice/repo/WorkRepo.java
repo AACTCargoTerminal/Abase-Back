@@ -1177,6 +1177,7 @@ public class WorkRepo extends BizBase {
         ON        IUR4.CLASS_CODE    =    'HRWDT'
         AND        IUR4.CODE_CODE    =    'A'
         AND        IUR4.USER_SID    =    TUM.USER_SID
+        AND        IUR4.VALUE1      <=   TO_CHAR(SYSDATE,'YYYYMMDD')
         AND        IUR4.USABLE_FLAG    =    'Y'
         LEFT JOIN TCM_INTRA_USER_RELATION IUR
         ON      IUR.USER_SID = TUM.USER_SID
@@ -1199,7 +1200,17 @@ public class WorkRepo extends BizBase {
         ON        TCM2.CLASS_CODE    =    'POSTN'
         AND        TCM2.CODE_CODE    =    IUR3.VALUE2
         AND        TCM2.USABLE_FLAG    =    'Y'
+        AND        TCM2.CODE_CODE    !=     '30'
         WHERE   NVL(TCM.VALUE1_NUMBER, 0) = 0
+        AND     NOT EXISTS(
+                SELECT  1
+                FROM    TCM_INTRA_USER_RELATION T
+                WHERE   T.USER_SID  =   TUM.USER_SID
+                AND     T.CLASS_CODE    =   'HRWDT'
+                AND     T.CODE_CODE     =   'B'
+                AND     T.USABLE_FLAG   =   'Y'
+                AND     NVL(T.VALUE1,'99991231')    <  TO_CHAR(SYSDATE,'YYYYMMDD')
+        )
         ORDER BY TARGET.CODE_CODE, IUR2.CODE_CODE
             ,    CASE    WHEN    TCM2.CODE_CODE    IS    NULL
                 THEN    999
