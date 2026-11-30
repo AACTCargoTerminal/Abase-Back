@@ -5048,6 +5048,8 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         }
         c.text2(tmpRowStart,tmpRowStart+1,deptEnd-1,deptEnd,String.valueOf(sum),10,true);
 
+        c.tableBorder(7,tmpRowStart+1,deptStart,deptEnd);
+
         // 직급별 인원현황
         int orgEnd = deptStart - ORG_GAP - 1;
         int orgStart = orgEnd - (orgSize *2 ) -4;
@@ -5101,6 +5103,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             tmpRowStart+=2;
         }
         c.text2(tmpRowStart,tmpRowStart+1,orgEnd-1,orgEnd,String.valueOf(sum),10,true);
+        c.tableBorder(7,tmpRowStart+1,orgStart,orgEnd);
 
         int x = 0;
 
