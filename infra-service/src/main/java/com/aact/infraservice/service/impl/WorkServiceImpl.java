@@ -5721,20 +5721,21 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         return execute(()->{
             List<ExcelDTO.CoverDTO> ret = new ArrayList<>();
             for(Map<String,DbTypeDTO> row : dbDto){
+                String teamName = Util.getStrChk(row.get("TEAM_NAME").getObj());
 
                 Map<String,Object> findHrdoc = hrdocDto.stream()
                         .filter(v->Util.getStrChk(v.get("CODE_CODE")).startsWith(Util.getStrChk(row.get("TEAM_CODE").getObj()))
                                 &&Util.getStrChk(v.get("VALUE1_CHAR")).equals("COV3"))
                         .findFirst().orElse(null);
                 if(findHrdoc==null){
-                    throw new BizException("convDetailCoverData", "표지 그룹셋팅이 없습니다.");
+                    throw new BizException("convDetailCoverData", teamName+"표지 그룹셋팅이 없습니다.");
                 }
                 Map<String,Object> findHrdoc2 = hrdocDto.stream()
                         .filter(v->Util.getStrChk(v.get("CODE_CODE")).startsWith(Util.getStrChk(row.get("TEAM_CODE").getObj()))
                                 &&Util.getStrChk(v.get("VALUE1_CHAR")).equals("COV1"))
                         .findFirst().orElse(null);
                 if(findHrdoc2==null){
-                    throw new BizException("convDetailCoverData", "표지 부서셋팅이 없습니다.");
+                    throw new BizException("convDetailCoverData", teamName+"표지 부서셋팅이 없습니다.");
                 }
 
                 ExcelDTO.CoverDTO findCover = ret.stream()
@@ -5747,7 +5748,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                             .findFirst().orElse(null);
 
                     if(findHrdpt==null){
-                        throw new BizException("convDetailCoverData", "표지 그룹셋팅이 없습니다.");
+                        throw new BizException("convDetailCoverData", teamName+"표지 그룹셋팅이 없습니다.");
                     }
                     findCover = new ExcelDTO.CoverDTO();
                     findCover.setGroupCode(Util.getStrChk(findHrdoc.get("VALUE2_CHAR")));
@@ -5767,7 +5768,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                             .findFirst().orElse(null);
 
                     if(findHrdpt==null){
-                        throw new BizException("convDetailCoverData", "표지 부서셋팅이 없습니다.");
+                        throw new BizException("convDetailCoverData", teamName+"표지 부서셋팅이 없습니다.");
                     }
                     findRowCover = new ExcelDTO.CoverRowDTO();
                     findRowCover.setDeptCode(Util.getStrChk(findHrdoc2.get("VALUE2_CHAR")));
