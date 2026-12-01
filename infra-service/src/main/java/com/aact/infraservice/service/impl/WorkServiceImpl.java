@@ -1266,7 +1266,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             sql.append("AND\t\tODR.DAY\t\t=\tTOD.DAY AND\t\tODR.USER_SID\t=\tTOD.USER_SID AND\t\tODR.SEQ\t\t\t=\tTOD.SEQ AND\t\tODR.CLASS_CODE\t=\t'HRPAT' ");
             sql.append("AND\t\tODR.USABLE_FLAG\t=\t'Y'\t\t JOIN\tTHR_OT_DETAIL_REF\tODR2 ON\t\tODR2.YEAR\t=\tTOD.YEAR AND\t\tODR2.MON\t\t=\tTOD.MON ");
             sql.append("AND\t\tODR2.DAY\t\t=\tTOD.DAY AND\t\tODR2.USER_SID\t=\tTOD.USER_SID AND\t\tODR2.SEQ\t\t\t=\tTOD.SEQ AND\t\tODR2.CLASS_CODE\t=\t'TRMCD' ");
-            sql.append("AND\t\tODR2.USABLE_FLAG\t=\t'Y' WHERE\tNVL(TOD.APPROVE_FLAG,'N') = 'N' AND\t\tTOD.YEAR||TOD.MON = '" + yyyyMM+"' ");
+            sql.append("AND\t\tODR2.USABLE_FLAG\t=\t'Y' WHERE\t\tTOD.YEAR||TOD.MON = '" + yyyyMM+"' ");
             sql.append("AND TOT.REQ_START_TIME IS NULL ");
             sql.append("AND ( ");
             sql.append("    TO_NUMBER(TOD.DAY) < TO_NUMBER('" + dd + "') ");
