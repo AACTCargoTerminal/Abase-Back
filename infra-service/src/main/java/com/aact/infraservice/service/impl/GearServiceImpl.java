@@ -18,6 +18,8 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -146,15 +148,17 @@ public class GearServiceImpl extends ServiceBase implements GearService {
     private static final int ITEM_COL = 2;   // 0 사번, 1 이름, 2~ 품목
     private static final int USER_ROW = 2;   // 0 품목 이름, 1 품목 코드(숨김), 2~ 사람
 
+    // 없는 칸은 "" (프로시저 컴파일 전 등)
     private String str(Map<String, DbTypeDTO> row, String key) {
-        return Util.getStrChk(row.get(key).getObj());
+        DbTypeDTO v = row.get(key);
+        return v == null ? "" : Util.getStrChk(v.getObj());
     }
 
     private String cell(DataFormatter fmt, Row row, int col) {
         return fmt.formatCellValue(row.getCell(col)).trim();
     }
 
-    // 정기 일괄 신청 양식 (팀장 · 부팀장, 우리 팀 사람 + 품목 칸, 지난 사이즈 채움)
+    // 정기 일괄 신청 양식 (팀장 · 부팀장 · 담당자, 우리 팀 사람 + 품목 칸, 지난 사이즈 채움)
     @Override
     public ResponseDTO<?> getGearApplyL010_002(String deptCode) {
         ClsUserInfo info = UserContext.get();
@@ -175,21 +179,24 @@ public class GearServiceImpl extends ServiceBase implements GearService {
             // 이미 신청한 사람 : 사번 → [이름, 신청번호, 상태] / 사번:품목 → 신청 사이즈 이름
             Map<String, String[]> applied = new LinkedHashMap<>();
             Map<String, String> appliedSize = new HashMap<>();
+            // 이름 (신규) · 순서 · 이미 신청한 사람 빼기 · (신규) 칸 비우기는 프로시저, 여기는 엑셀만
+            Set<String> newUsers = new HashSet<>();   // 노랑 칠할 사번
             appliedRows.forEach(r -> {
+                if ("Y".equals(str(r, "NEW_FLAG"))) newUsers.add(str(r, "USER_ID"));
                 applied.putIfAbsent(str(r, "USER_ID"), new String[]{str(r, "USER_NAME"), str(r, "APPLY_NO"), str(r, "APPLY_STATUS_NAME")});
                 appliedSize.put(str(r, "USER_ID") + ":" + str(r, "ITEM_CODE"), str(r, "SIZE_NAME"));
             });
 
-            // 사번 → 이름 (순서 유지, 이미 신청한 사람 빼고) / 사번:품목 → 지난 사이즈 이름
+            // 사번 → 이름 (순서 유지) / 사번:품목 → 지난 사이즈 이름
             Map<String, String> users = new LinkedHashMap<>();
             Map<String, String> lastSize = new HashMap<>();
             rows.forEach(r -> {
-                if (applied.containsKey(str(r, "USER_ID"))) return;
                 users.put(str(r, "USER_ID"), str(r, "USER_NAME"));
+                if ("Y".equals(str(r, "NEW_FLAG"))) newUsers.add(str(r, "USER_ID"));
                 lastSize.put(str(r, "USER_ID") + ":" + str(r, "ITEM_CODE"), str(r, "SIZE_NAME"));
             });
 
-            byte[] excel = makeRegularExcel(type, deptCode, items, sizes, users, lastSize, applied, appliedSize);
+            byte[] excel = makeRegularExcel(type, deptCode, items, sizes, users, lastSize, newUsers, applied, appliedSize);
             // 파일명 GEAR_REGULAR_부서코드.xlsx (file 은 base64 로 나감)
             return ResponseDTO.<Map<String, Object>>builder().errFlag("N").errMsg("양식 다운완료")
                     .data(Map.of("fileName", "GEAR_REGULAR_" + deptCode + ".xlsx", "file", excel)).build();
@@ -197,7 +204,7 @@ public class GearServiceImpl extends ServiceBase implements GearService {
     }
 
     private byte[] makeRegularExcel(String type, String deptCode, List<Map<String, DbTypeDTO>> items, List<Map<String, DbTypeDTO>> sizes,
-                                    Map<String, String> users, Map<String, String> lastSize,
+                                    Map<String, String> users, Map<String, String> lastSize, Set<String> newUsers,
                                     Map<String, String[]> applied, Map<String, String> appliedSize) {
         try (XSSFWorkbook wb = new XSSFWorkbook(); ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
             XSSFSheet sheet = wb.createSheet(REGULAR_SHEET);
@@ -211,6 +218,14 @@ public class GearServiceImpl extends ServiceBase implements GearService {
             head.setFillForegroundColor(IndexedColors.GREY_25_PERCENT.getIndex());
             head.setFillPattern(FillPatternType.SOLID_FOREGROUND);
             head.setAlignment(HorizontalAlignment.CENTER);
+
+            // 신규 대상 이름 · (신규) 칸 : 노란 바탕
+            CellStyle newMark = wb.createCellStyle();
+            newMark.setFillForegroundColor(IndexedColors.LIGHT_YELLOW.getIndex());
+            newMark.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            CellStyle newHead = wb.createCellStyle();
+            newHead.cloneStyleFrom(head);
+            newHead.setFillForegroundColor(IndexedColors.LIGHT_YELLOW.getIndex());
 
             // 1행 이름 / 2행(숨김) 코드
             Row nameRow = sheet.createRow(0);
@@ -228,7 +243,7 @@ public class GearServiceImpl extends ServiceBase implements GearService {
             for (int i = 0; i < items.size(); i++) {
                 int col = ITEM_COL + i;
                 String sizeType = str(items.get(i), "SIZE_TYPE");
-                headCell(nameRow, col, str(items.get(i), "ITEM_NAME"), head);
+                headCell(nameRow, col, str(items.get(i), "ITEM_NAME"), "Y".equals(str(items.get(i), "NEW_ITEM")) ? newHead : head);
                 codeRow.createCell(col).setCellValue(str(items.get(i), "ITEM_CODE"));
                 sheet.setColumnWidth(col, 16 * 256);
 
@@ -251,11 +266,13 @@ public class GearServiceImpl extends ServiceBase implements GearService {
             int u = USER_ROW;
             for (Map.Entry<String, String> user : users.entrySet()) {
                 Row row = sheet.createRow(u++);
+                boolean isNew = newUsers.contains(user.getKey());
                 row.createCell(0).setCellValue(user.getKey());
                 row.createCell(1).setCellValue(user.getValue());
                 for (int i = 0; i < items.size(); i++) {
                     row.createCell(ITEM_COL + i).setCellValue(lastSize.getOrDefault(user.getKey() + ":" + str(items.get(i), "ITEM_CODE"), ""));
                 }
+                if (isNew) row.getCell(1).setCellStyle(newMark);   // 신규 대상 이름 칸만 노랑
             }
             sheet.createFreezePane(ITEM_COL, USER_ROW);
 
@@ -276,6 +293,7 @@ public class GearServiceImpl extends ServiceBase implements GearService {
                 Row row = doneSheet.createRow(d++);
                 row.createCell(0).setCellValue(a.getKey());
                 for (int c = 0; c < a.getValue().length; c++) row.createCell(c + 1).setCellValue(a.getValue()[c]);
+                if (newUsers.contains(a.getKey())) row.getCell(1).setCellStyle(newMark);
                 for (int i = 0; i < items.size(); i++) {
                     row.createCell(doneCols.length + i).setCellValue(appliedSize.getOrDefault(a.getKey() + ":" + str(items.get(i), "ITEM_CODE"), ""));
                 }

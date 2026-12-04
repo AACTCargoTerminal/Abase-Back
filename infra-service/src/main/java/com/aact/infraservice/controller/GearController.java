@@ -70,13 +70,13 @@ public class GearController {
         return gearService.setGearApplyM010_012(gearApplySid);
     }
 
-    // 정기 일괄 신청 양식 (팀장 · 부팀장 : 우리 팀 사람 + 품목 칸, 지난 사이즈 채움)
+    // 정기 일괄 신청 양식 (팀장 · 부팀장 · 담당자 : 우리 팀 사람 + 품목 칸, 지난 사이즈 채움)
     @GetMapping("/getGearApplyL010_002")
     public ResponseDTO<?> getGearApplyL010_002(@RequestParam(required = false) String deptCode) {
         return gearService.getGearApplyL010_002(deptCode);
     }
 
-    // 정기 일괄 신청 (팀장 · 부팀장 : 양식 엑셀 업로드)
+    // 정기 일괄 신청 (팀장 · 부팀장 · 담당자 : 양식 엑셀 업로드)
     @PostMapping("/setGearApplyM010_013")
     public ResponseDTO<?> setGearApplyM010_013(@RequestBody GearDTO.RegularUploadDTO dto) {
         return gearService.setGearApplyM010_013(dto);

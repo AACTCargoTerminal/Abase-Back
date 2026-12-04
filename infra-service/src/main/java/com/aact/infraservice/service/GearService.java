@@ -66,7 +66,7 @@ public interface GearService {
     ResponseDTO<?> setGearApplyM010_012(BigDecimal gearApplySid);
 
     /**
-     * 정기 일괄 신청 엑셀 양식 추출 (팀장 · 부팀장, POSTN VALUE5_CHAR Y)
+     * 정기 일괄 신청 엑셀 양식 추출 (팀장 · 부팀장 · 담당자, POSTN VALUE5_CHAR Y)
      * @param deptCode 공통코드 HRPAT 부서코드
      * @return
      */
