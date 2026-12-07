@@ -12,36 +12,10 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-
-@Repository
-@Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
 public class GearRepo extends BizBase {
 
-    @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
     public GearRepo(){
         connect();
-    }
-
-    // 공통 입력 (I_LANGUAGE_CODE ~ I_REQUEST_PROGRAM_ID)
-    private void addCommonIn(List<DbTypeDTO> input, String langCode, String guid, String userId, String ipAddr, String pgmId) {
-        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_LANGUAGE_CODE", langCode));
-        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_PROGRESS_GUID", guid));
-        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_REQUEST_USER_ID", userId));
-        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_REQUEST_IP_ADDRESS", ipAddr));
-        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_REQUEST_PROGRAM_ID", pgmId));
-    }
-
-    // 공통 출력 (O_ERROR_FLAG / O_RETURN_CODE / O_RETURN_MESSAGE)
-    private void addCommonOut(List<DbTypeDTO> input) {
-        input.add(new DbTypeDTO(Type.VARCHAR, Inout.OUT, "O_ERROR_FLAG", ""));
-        input.add(new DbTypeDTO(Type.VARCHAR, Inout.OUT, "O_RETURN_CODE", ""));
-        input.add(new DbTypeDTO(Type.VARCHAR, Inout.OUT, "O_RETURN_MESSAGE", ""));
-    }
-
-    // 조회용 출력 (O_RESULT_CURSOR + 공통 출력)
-    private void addCursorOut(List<DbTypeDTO> input) {
-        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_RESULT_CURSOR", ""));
-        addCommonOut(input);
     }
 
     public DbDto getGearApplyL010_001(String issueBaseYear, String issueSeasonCode, String applyStatus, String langCode, String guid, String userId, String ipAddr, String pgmId) {
@@ -50,7 +24,8 @@ public class GearRepo extends BizBase {
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_ISSUE_SEASON_CODE", issueSeasonCode));
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_APPLY_STATUS", applyStatus));
         addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
-        addCursorOut(input);
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_RESULT_CURSOR", ""));
+        addCommonOut(input);
         return callProc("USR_GEAR_APPLY_L010.PHM_GEAR_APPLY_L010_001", input);
     }
 
@@ -72,14 +47,16 @@ public class GearRepo extends BizBase {
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_APPLY_TYPE", applyType));
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_ISSUE_SEASON_CODE", issueSeasonCode));
         addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
-        addCursorOut(input);
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_RESULT_CURSOR", ""));
+        addCommonOut(input);
         return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_001", input);
     }
 
     public DbDto getGearApplyM010_002(String langCode, String guid, String userId, String ipAddr, String pgmId) {
         List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
         addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
-        addCursorOut(input);
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_RESULT_CURSOR", ""));
+        addCommonOut(input);
         return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_002", input);
     }
 
@@ -87,7 +64,8 @@ public class GearRepo extends BizBase {
         List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
         input.add(new DbTypeDTO(Type.DECIMAL, Inout.IN, "I_GEAR_APPLY_SID", gearApplySid));
         addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
-        addCursorOut(input);
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_RESULT_CURSOR", ""));
+        addCommonOut(input);
         return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_003", input);
     }
 
@@ -95,7 +73,8 @@ public class GearRepo extends BizBase {
         List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_ISSUE_SEASON_CODE", issueSeasonCode));
         addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
-        addCursorOut(input);
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_RESULT_CURSOR", ""));
+        addCommonOut(input);
         return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_004", input);
     }
 
