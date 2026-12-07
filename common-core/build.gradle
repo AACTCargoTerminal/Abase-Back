@@ -15,4 +15,8 @@ dependencies {
     implementation 'com.zaxxer:HikariCP'
     implementation 'com.oracle.database.jdbc:ojdbc11'
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    implementation 'org.springframework.session:spring-session-data-redis'
+    implementation("org.mybatis.spring.boot:mybatis-spring-boot-starter:3.0.3")
 }

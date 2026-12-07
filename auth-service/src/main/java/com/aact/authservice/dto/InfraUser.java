@@ -190,38 +190,38 @@ public class InfraUser {
         try{
             ret = ResponseDTO.<List<TeamGroupDTO>>builder().errFlag("N").errMsg("완료").data(new ArrayList<>()).build();
 
-            List<Map<String, DbTypeDTO>> dt = dto.getResult().get(0);
-            List<Map<String, DbTypeDTO>> dt2 = dto.getResult().get(1);
+            List<Map<String, Object>> dt = dto.getResult().get(0);
+            List<Map<String, Object>> dt2 = dto.getResult().get(1);
 
             if(dt.isEmpty()){
                 throw new Exception("HR 설정된 근무자가 없습니다.");
             }
 
-            Map<BigDecimal, Map<String, DbTypeDTO>> userMap =
+            Map<BigDecimal, Map<String, Object>> userMap =
                     dt.stream()
                             .collect(Collectors.toMap(
-                                    v -> Util.getDecimal(v.get("USER_SID").getObj()),
+                                    v -> Util.getDecimal(v.get("USER_SID")),
                                     v -> v,
                                     (a, b) -> a
                             ));
 
-            List<Map<String,DbTypeDTO>> hrpatDt2 = dt2.stream().filter(v->v.get("CLASS_CODE").getObj().equals("HRPAT")).toList();
+            List<Map<String,Object>> hrpatDt2 = dt2.stream().filter(v->v.get("CLASS_CODE").equals("HRPAT")).toList();
 
-            for(Map<String,DbTypeDTO> row : hrpatDt2){
+            for(Map<String,Object> row : hrpatDt2){
                 BigDecimal userSid =
-                        Util.getDecimal(row.get("USER_SID").getObj());
+                        Util.getDecimal(row.get("USER_SID"));
 
-                Map<String, DbTypeDTO> tmpDt = userMap.get(userSid);
+                Map<String, Object> tmpDt = userMap.get(userSid);
                 if(tmpDt==null){
                     continue;
                 }
-                String userId = Util.getStrChk(tmpDt.get("USER_ID").getObj());
-                String userPassword = Util.getStrChk(tmpDt.get("USER_PASSWORD").getObj());
+                String userId = Util.getStrChk(tmpDt.get("USER_ID"));
+                String userPassword = Util.getStrChk(tmpDt.get("USER_PASSWORD"));
 
-                Map<String,Object> hrpatSelect = hrpat.stream().filter(v->v.get("CODE_CODE").equals(row.get("CODE_CODE").getObj())).findFirst().orElse(null);
+                Map<String,Object> hrpatSelect = hrpat.stream().filter(v->v.get("CODE_CODE").equals(row.get("CODE_CODE"))).findFirst().orElse(null);
 
                 if(hrpatSelect==null){
-                    throw new Exception(row.get("CODE_CODE").getObj()+"없는 팀 코드 입니다.");
+                    throw new Exception(row.get("CODE_CODE")+"없는 팀 코드 입니다.");
                 }
                 String teamCode = Util.getStrChk(hrpatSelect.get("CODE_CODE"));
                 String teamName = Util.getStrChk(hrpatSelect.get("CODE_NAME"));
@@ -242,46 +242,46 @@ public class InfraUser {
                     tmpUserGroup = new TeamUserGroupDTO();
                     tmpUserGroup.setUserId(userId);
                     tmpUserGroup.setPass(userPassword);
-                    tmpUserGroup.setUserName(Util.getStrChk(tmpDt.get("USER_NAME").getObj()));
+                    tmpUserGroup.setUserName(Util.getStrChk(tmpDt.get("USER_NAME")));
 
-                    Map<String,DbTypeDTO> trmcdDt2 = dt2.stream()
-                            .filter(v->v.get("CLASS_CODE").getObj().equals("TRMCD")&&v.get("USER_SID").getObj().equals(userSid)).findFirst().orElse(null);
+                    Map<String,Object> trmcdDt2 = dt2.stream()
+                            .filter(v->v.get("CLASS_CODE").equals("TRMCD")&&v.get("USER_SID").equals(userSid)).findFirst().orElse(null);
                     if(trmcdDt2==null){
                         throw new Exception(userId+"는 근무지가 없습니다.");
                     }
-                    tmpUserGroup.setTeminalCode(Util.getStrChk(trmcdDt2.get("CODE_CODE").getObj()));
+                    tmpUserGroup.setTeminalCode(Util.getStrChk(trmcdDt2.get("CODE_CODE")));
 
-                    Map<String,DbTypeDTO> groupJoin = dt2.stream()
-                            .filter(v->v.get("CLASS_CODE").getObj().equals("HRWDT")
-                                    &&v.get("USER_SID").getObj().equals(userSid)
-                                    &&v.get("CODE_CODE").getObj().equals("C"))
+                    Map<String,Object> groupJoin = dt2.stream()
+                            .filter(v->v.get("CLASS_CODE").equals("HRWDT")
+                                    &&v.get("USER_SID").equals(userSid)
+                                    &&v.get("CODE_CODE").equals("C"))
                             .findFirst().orElse(null);
                     if(groupJoin != null){
-                        String date = Util.getStrChk(groupJoin.get("VALUE1").getObj());
+                        String date = Util.getStrChk(groupJoin.get("VALUE1"));
                         if(date.length()==8){
                             tmpUserGroup.setGroupJoinDate(date.substring(0,4)+"-"+date.substring(4,6)+"-"+date.substring(6,8));
                         }
 
                     }
 
-                    Map<String,DbTypeDTO> join = dt2.stream()
-                            .filter(v->v.get("CLASS_CODE").getObj().equals("HRWDT")
-                                    &&v.get("USER_SID").getObj().equals(userSid)
-                                    &&v.get("CODE_CODE").getObj().equals("A"))
+                    Map<String,Object> join = dt2.stream()
+                            .filter(v->v.get("CLASS_CODE").equals("HRWDT")
+                                    &&v.get("USER_SID").equals(userSid)
+                                    &&v.get("CODE_CODE").equals("A"))
                             .findFirst().orElse(null);
                     if(join == null){
                         throw new Exception(userId+"는 입사일이 없습니다.");
                     }
-                    String date = Util.getStrChk(join.get("VALUE1").getObj());
+                    String date = Util.getStrChk(join.get("VALUE1"));
                     if(date.length() == 8){
                         tmpUserGroup.setJoinDate(date.substring(0,4)+"-"+date.substring(4,6)+"-"+date.substring(6,8));
                     }
 
 
-                    Map<String,DbTypeDTO> workType = dt2.stream()
-                            .filter(v->v.get("CLASS_CODE").getObj().equals("HRWKT")
-                                    &&v.get("USER_SID").getObj().equals(userSid)
-                                    &&v.get("CODE_CODE").getObj().equals("A"))
+                    Map<String,Object> workType = dt2.stream()
+                            .filter(v->v.get("CLASS_CODE").equals("HRWKT")
+                                    &&v.get("USER_SID").equals(userSid)
+                                    &&v.get("CODE_CODE").equals("A"))
                             .findFirst().orElse(null);
                     if(workType != null){
                         tmpUserGroup.setWorkType("Y");
@@ -289,10 +289,10 @@ public class InfraUser {
                         tmpUserGroup.setWorkType("N");
                     }
 
-                    Map<String,DbTypeDTO> workType2 = dt2.stream()
-                            .filter(v->v.get("CLASS_CODE").getObj().equals("HRWKT")
-                                    &&v.get("USER_SID").getObj().equals(userSid)
-                                    &&v.get("CODE_CODE").getObj().equals("C"))
+                    Map<String,Object> workType2 = dt2.stream()
+                            .filter(v->v.get("CLASS_CODE").equals("HRWKT")
+                                    &&v.get("USER_SID").equals(userSid)
+                                    &&v.get("CODE_CODE").equals("C"))
                             .findFirst().orElse(null);
                     if(workType2 != null){
                         tmpUserGroup.setWorkType2("Y");
@@ -300,19 +300,19 @@ public class InfraUser {
                         tmpUserGroup.setWorkType2("N");
                     }
 
-                    List<Map<String,DbTypeDTO>> postionList = dt2.stream()
-                            .filter(v->v.get("CLASS_CODE").getObj().equals("HRTAU")
-                                    &&v.get("USER_SID").getObj().equals(userSid))
+                    List<Map<String,Object>> postionList = dt2.stream()
+                            .filter(v->v.get("CLASS_CODE").equals("HRTAU")
+                                    &&v.get("USER_SID").equals(userSid))
                             .toList();
                     if(!postionList.isEmpty()){
                         tmpUserGroup.setPositionList(new ArrayList<>());
 
-                        for(Map<String,DbTypeDTO> positionRow : postionList){
+                        for(Map<String,Object> positionRow : postionList){
                             TeamUserPositionDTO tmpPosition = new TeamUserPositionDTO();
 
-                            String code = Util.getStrChk(positionRow.get("CODE_CODE").getObj());
-                            String terminal = Util.getStrChk(positionRow.get("VALUE1").getObj());
-                            String position = Util.getStrChk(positionRow.get("VALUE2").getObj());
+                            String code = Util.getStrChk(positionRow.get("CODE_CODE"));
+                            String terminal = Util.getStrChk(positionRow.get("VALUE1"));
+                            String position = Util.getStrChk(positionRow.get("VALUE2"));
 
                             Map<String,Object> tmpHrpat = hrpat.stream().filter(v->v.get("CODE_CODE").equals(code)).findFirst().orElse(null);
                             if(tmpHrpat==null){

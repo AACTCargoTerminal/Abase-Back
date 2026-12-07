@@ -35,7 +35,7 @@ public abstract class ServiceBase {
         }
     }
 
-    protected <T> T execute(BizBase repo, SourcName sourcType, Supplier<T> action) {
+    protected <T> T execute(BizBase repo, String sourcType, Supplier<T> action) {
         try {
             repo.beginTrans(sourcType);
 
@@ -50,23 +50,5 @@ public abstract class ServiceBase {
         } finally {
             repo.close();
         }
-    }
-
-    // ResponseDTO 전용 오버로드 (편의)
-    public ResponseDTO<?> okOrThrow(String type, DbDto dbRet) {
-        if (dbRet == null)
-            throw new SysException(type, "Server 에러: service return is null");
-        if ("N".equalsIgnoreCase(dbRet.getErrFlag()))
-            return ResponseDTO.from(dbRet);
-        throw new BizException(type, dbRet.getErrMsg());
-    }
-
-    // ResponseDTO 전용 오버로드 (편의)
-    public <T> ResponseDTO<T> okOrThrow(String type, ResponseDTO<T> dbRet) {
-        if (dbRet == null)
-            throw new SysException(type, "Server 에러: service return is null");
-        if ("N".equalsIgnoreCase(dbRet.getErrFlag()))
-            return dbRet;
-        throw new BizException(type, dbRet.getErrMsg());
     }
 }

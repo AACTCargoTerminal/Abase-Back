@@ -2,11 +2,10 @@ package com.aact.infraservice.service.impl;
 
 import com.aact.common.ResponseDTO;
 import com.aact.common.ServiceBase;
-import com.aact.infraservice.dto.CapsEnterDTO;
+import com.aact.common.CapsEnterDTO;
 import com.aact.infraservice.dto.CapsGetType;
-import com.aact.infraservice.dto.CapsTimeDTO;
-import com.aact.infraservice.dto.CapsUserDTO;
-import com.aact.infraservice.repo.CapsMapper;
+import com.aact.common.CapsTimeDTO;
+import com.aact.common.repo.CapsMapper;
 import com.aact.infraservice.service.CapsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,7 +31,7 @@ public class CapsServiceImpl extends ServiceBase implements CapsService {
         ResponseDTO<List<CapsTimeDTO.CapsUserTimeDTO>> ret = ResponseDTO.<List<CapsTimeDTO.CapsUserTimeDTO>>builder().errFlag("N").errMsg("조회완료")
                 .data(dbRet).build();
 
-        return okOrThrow("findIdToDate", ret);
+        return ret;
 
     }
 
@@ -92,7 +91,7 @@ public class CapsServiceImpl extends ServiceBase implements CapsService {
         }
         ResponseDTO<CapsTimeDTO.CapsRangeResult> ret = ResponseDTO.<CapsTimeDTO.CapsRangeResult>builder().errMsg("").errFlag("N").data(new CapsTimeDTO.CapsRangeResult(capsTime, capsOrgTime)).build();
 
-        return okOrThrow("findDateToId", ret);
+        return ret;
 
     }
 

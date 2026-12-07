@@ -11,9 +11,12 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 })
 @ComponentScan(basePackages = {
         "com.aact.infraservice",
-        "com.aact.commonDb.dbsource",
-        "com.aact.web",
-        "com.aact.commonClient"
+        "com.aact.common.secureBean",
+        "com.aact.common.dbBean",
+        "com.aact.common.capsBean",
+        "com.aact.common.bean",
+        "com.aact.common.clientBean",
+        "com.aact.common.clientService",
 })
 @EnableScheduling
 public class InfraServiceApplication {

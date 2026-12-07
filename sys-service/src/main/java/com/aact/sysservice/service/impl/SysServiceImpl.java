@@ -1,11 +1,10 @@
 package com.aact.sysservice.service.impl;
 
 import com.aact.common.*;
-import com.aact.common.SourcName;
 import com.aact.common.ServiceBase;
 import com.aact.sysservice.config.SysCodeCache;
 import com.aact.sysservice.dto.SysDTO;
-import com.aact.sysservice.repo.SysRepo;
+import com.aact.common.repo.SysRepo;
 import com.aact.sysservice.service.SysService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -19,10 +18,7 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class SysServiceImpl extends ServiceBase implements SysService {
-
-    private final ObjectProvider<SysRepo> sysRepo;
     private final SysCodeCache codeCache;
-
     @Override
     public ResponseDTO<?> reload(){
         return execute(()->{
@@ -42,13 +38,18 @@ public class SysServiceImpl extends ServiceBase implements SysService {
     @Override
     public ResponseDTO<?> getSch(String fltDate, String inoutFlag) {
         ClsUserInfo info = UserContext.get();
-        SysRepo repo = sysRepo.getObject();
+        SysRepo repo = new SysRepo();
         return execute(repo,()->{
             DbDto dbRet = null;
             dbRet = repo.getSch(fltDate, inoutFlag, "Y", info.getUserOperationCarrier(), info.getUserLang(),
                     Util.getGUID(), info.getUserId(), info.getUserIpAddress(), "Main.master");
 
-            return okOrThrow("getSch", dbRet);
+
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getSch", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
 
     }
@@ -58,56 +59,56 @@ public class SysServiceImpl extends ServiceBase implements SysService {
 
 
         ClsUserInfo info = UserContext.get();
-        SysRepo repo = sysRepo.getObject();
+        SysRepo repo = new SysRepo();
         return execute(repo,()->{
             DbDto dbRet = null;
             dbRet = repo.getSch003(fltDate, "", inoutFlag, info.getUserOperationCarrier(), "Y", info.getUserLang(),
                     Util.getGUID(), info.getUserId(), info.getUserIpAddress(), info.getPgmId());
 
-            return okOrThrow("getSch003", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getSch003", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
     }
 
     @Override
     public ResponseDTO<?> getBaseOds(String classCode, String codeName) {
 
-        return execute(()->{
-
-            return okOrThrow("getBaseOds", codeCache.getCodeToName(classCode,codeName,null,null,null,null,null,null,null,null,null));
-        });
+        return execute(()->codeCache.getCodeToName(classCode,codeName,null,null,null,null,null,null,null,null,null));
 
     }
     @Override
     public ResponseDTO<?> getBaseOdsValue3(String classCode, String value3) {
 
-        return execute(()->{
-            return okOrThrow("getBaseOds", codeCache.getCodeToName(classCode,null,null,null,value3,null,null,null,null,null,null));
-        });
+        return execute(()->codeCache.getCodeToName(classCode,null,null,null,value3,null,null,null,null,null,null));
 
     }
     @Override
     public ResponseDTO<?> getBaseOdsValue2(String classCode, String value2) {
-        return execute(()->{
-            return okOrThrow("getBaseOds", codeCache.getCodeToName(classCode,null,null,value2,null,null,null,null,null,null,null));
-        });
+        return execute(()-> codeCache.getCodeToName(classCode,null,null,value2,null,null,null,null,null,null,null));
     }
     @Override
     public ResponseDTO<?> getBaseOdsValue1(String classCode, String value1) {
-        return execute(()->{
-            return okOrThrow("getBaseOds", codeCache.getCodeToName(classCode,null,value1,null,null,null,null,null,null,null,null));
-        });
+        return execute(()->codeCache.getCodeToName(classCode,null,value1,null,null,null,null,null,null,null,null));
     }
     @Override
     public ResponseDTO<?> getSchP010_001(String fltDate, String inoutFlag) {
 
         ClsUserInfo info = UserContext.get();
-        SysRepo repo = sysRepo.getObject();
+        SysRepo repo = new SysRepo();
 
         return execute(repo,()->{
             DbDto dt = repo.getSchP010_001(fltDate, inoutFlag, info.getUserLang(), Util.getGUID(), info.getUserId(), info.getUserIpAddress(), info.getPgmId());
 
 
-            return okOrThrow("getSchP010_001", dt);
+
+            if(dt.getErrFlag().equals("Y")){
+                throw new BizException("getSchP010_001", dt.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dt);
         });
     }
     @Override
@@ -116,12 +117,16 @@ public class SysServiceImpl extends ServiceBase implements SysService {
         ClsUserInfo info = UserContext.get();
 
         BigDecimal sid = new BigDecimal(schSid);
-        SysRepo repo = sysRepo.getObject();
+        SysRepo repo = new SysRepo();
 
         return execute(repo,()->{
             DbDto dt = repo.getSchM010_001(sid, info.getUserLang(), Util.getGUID(), info.getUserId(), info.getUserIpAddress(), info.getPgmId());
 
-            return okOrThrow("getSchM010_001", dt);
+            if(dt.getErrFlag().equals("Y")){
+                throw new BizException("getSchM010_001", dt.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dt);
         });
 
     }
@@ -129,10 +134,14 @@ public class SysServiceImpl extends ServiceBase implements SysService {
     public ResponseDTO<?> getCustomerP010_001(SysDTO.CustomerDTO dto) {
 
         ClsUserInfo info = UserContext.get();
-        SysRepo repo = sysRepo.getObject();
+        SysRepo repo = new SysRepo();
         return execute(repo,()->{
             DbDto dt = repo.getCustomerP010_001(dto.customerName, dto.registrationNo, dto.customerFlag, dto.vendorFlag, dto.carrierFlag, dto.agencyFlag, dto.customsFlag, dto.iataFlag, info.getUserLang(), Util.getGUID(), info.getUserId(), info.getUserIpAddress(), info.getPgmId());
-            return okOrThrow("getCustomerP010_001", dt);
+            if(dt.getErrFlag().equals("Y")){
+                throw new BizException("getCustomerP010_001", dt.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dt);
         });
 
     }
@@ -140,10 +149,15 @@ public class SysServiceImpl extends ServiceBase implements SysService {
     public ResponseDTO<?> getCustomerL010_002(BigDecimal customerSid) {
 
         ClsUserInfo info = UserContext.get();
-        SysRepo repo = sysRepo.getObject();
+        SysRepo repo = new SysRepo();
         return execute(repo,()->{
             DbDto dt = repo.getCustomerL010_002(customerSid, "Y", info.getUserLang(), Util.getGUID(), info.getUserId(), info.getUserIpAddress(), info.getPgmId());
-            return okOrThrow("getCustomerL010_002", dt);
+
+            if(dt.getErrFlag().equals("Y")){
+                throw new BizException("getCustomerL010_002", dt.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dt);
         });
 
     }
@@ -152,9 +166,9 @@ public class SysServiceImpl extends ServiceBase implements SysService {
 
         ClsUserInfo info = UserContext.get();
 
-        SysRepo repo = sysRepo.getObject();
+        SysRepo repo = new SysRepo();
 
-        return execute(repo, SourcName.INFRA,()->{
+        return execute(repo, "infra",()->{
             DbDto ret = null;
             String emailGuid = Util.getGUID();
             String msgGuid = Util.getGUID();
@@ -180,7 +194,7 @@ public class SysServiceImpl extends ServiceBase implements SysService {
 
             }
 
-            return okOrThrow("sendSitaToEmail", ret);
+            return ResponseDTO.setSuc(ret);
         });
 
     }
@@ -188,18 +202,22 @@ public class SysServiceImpl extends ServiceBase implements SysService {
     public ResponseDTO<?> getBoardL010_001() {
 
         ClsUserInfo info = UserContext.get();
-        SysRepo repo = sysRepo.getObject();
+        SysRepo repo = new SysRepo();
 
         return execute(repo,()->{
             DbDto dt = repo.getBoardL010_001("Y", info.getUserLang(), Util.getGUID(), info.getUserId(), info.getUserIpAddress(), info.getPgmId());
-            return okOrThrow("getBoardL010_001", dt);
+            if(dt.getErrFlag().equals("Y")){
+                throw new BizException("getBoardL010_001", dt.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dt);
         });
 
     }
     @Override
     public ResponseDTO<?> getCodeA010Mgm(String classCode,String codeName, String usableFlag) {
         ClsUserInfo info = UserContext.get();
-        SysRepo repo = sysRepo.getObject();
+        SysRepo repo = new SysRepo();
 
         return execute(repo,()->{
             DbDto dbRet = null;
@@ -211,7 +229,7 @@ public class SysServiceImpl extends ServiceBase implements SysService {
                     throw new BizException("getCodeA010Mgm", "해당 공통코드 항목은 없습니다. ( " + classCode + " )");
                 }
             }
-            ResponseDTO<Map<Integer, List<Map<String, Object>>>> ret1 = ResponseDTO.from(dbRet);
+            ResponseDTO<Map<Integer, List<Map<String, Object>>>> ret1 = ResponseDTO.setSuc(dbRet);
 
             Map<String, Object> map0 = ret1.getData().get(0).get(0);
 
@@ -250,17 +268,17 @@ public class SysServiceImpl extends ServiceBase implements SysService {
                 }
             }
 
-            ResponseDTO<Map<Integer, List<Map<String, Object>>>> ret2 = ResponseDTO.from(dbRet);
+            ResponseDTO<Map<Integer, List<Map<String, Object>>>> ret2 = ResponseDTO.setSuc(dbRet);
             ret1.getData().put(1, ret2.getData().get(0));
 
-            return okOrThrow("getCodeA010Mgm", ret1);
+            return ret1;
         });
     }
     @Override
     public ResponseDTO<?> setCodeA010_012(List<SysDTO.CodeSaveDTO> dtoList) {
 
         ClsUserInfo info = UserContext.get();
-        SysRepo repo = sysRepo.getObject();
+        SysRepo repo = new SysRepo();
 
         return execute(repo,()->{
             DbDto dtRet = null;
@@ -279,7 +297,7 @@ public class SysServiceImpl extends ServiceBase implements SysService {
             }
 
 
-            return okOrThrow("setCodeA010_012", dtRet);
+            return ResponseDTO.setSuc(dtRet);
         });
 
     }
@@ -287,7 +305,7 @@ public class SysServiceImpl extends ServiceBase implements SysService {
     public ResponseDTO<?> setCodeA010_022(List<SysDTO.CodeDelDTO> dtoList) {
 
         ClsUserInfo info = UserContext.get();
-        SysRepo repo = sysRepo.getObject();
+        SysRepo repo = new SysRepo();
 
         return execute(repo,()->{
             DbDto dtRet = null;
@@ -302,7 +320,7 @@ public class SysServiceImpl extends ServiceBase implements SysService {
             }
 
 
-            return okOrThrow("setCodeA010_022", dtRet);
+            return ResponseDTO.setSuc(dtRet);
         });
 
     }

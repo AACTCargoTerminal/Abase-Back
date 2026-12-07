@@ -1,5 +1,6 @@
 package com.aact.common;
 
+import com.aact.common.bean.SpringContext;
 import com.zaxxer.hikari.HikariDataSource;
 import lombok.RequiredArgsConstructor;
 import oracle.jdbc.internal.OracleTypes;
@@ -17,10 +18,21 @@ import java.util.Map;
 
 @RequiredArgsConstructor
 public abstract class BizBase {
-    private final Map<SourcName,DataSource> multiDataSource;
+    private final Map<String,DataSource> multiDataSource;
     private final String mainSelect;
     private Connection conn = null;
     private boolean transFlag = false;
+
+    public BizBase(){
+        this.multiDataSource = SpringContext.getBean(
+                "multiDataSource",
+                Map.class
+        );
+        this.mainSelect = SpringContext.getBean(
+                "mainSelect",
+                String.class
+        );
+    }
 
     static DbTypeDTO readCol(ResultSet rs, ResultSetMetaData md, int i) throws SQLException {
         int jdbc = md.getColumnType(i);
@@ -86,8 +98,7 @@ public abstract class BizBase {
 
     public void connect(){
         try{
-            SourcName def = SourcName.valueOf(mainSelect.toUpperCase());
-            DataSource db = multiDataSource.get(def);
+            DataSource db = multiDataSource.get(mainSelect);
             if(db==null){
                 throw new Exception("DataSource IS NULL");
             }
@@ -116,7 +127,7 @@ public abstract class BizBase {
         }
     }
 
-    public void connect(SourcName source){
+    public void connect(String source){
         try{
             DataSource db = multiDataSource.get(source);
             if(db==null){
@@ -152,7 +163,7 @@ public abstract class BizBase {
         connect();
     }
 
-    public void beginTrans(SourcName source) {
+    public void beginTrans(String source) {
         transFlag = true;
         connect(source);
     }
@@ -166,7 +177,6 @@ public abstract class BizBase {
         } catch (Exception ex) {
 
         } finally {
-            transFlag = false;
             conn = null;
         }
 
@@ -181,7 +191,6 @@ public abstract class BizBase {
         } catch (Exception ex) {
 
         } finally {
-            transFlag = false;
             conn = null;
         }
     }
@@ -220,7 +229,7 @@ public abstract class BizBase {
                                     cs.registerOutParameter(i + 1, OracleTypes.VARCHAR);
                                     break;
                                 case CURSOR:
-                                    ret.setResult(new LinkedHashMap<Integer, List<Map<String, DbTypeDTO>>>());
+                                    ret.setResult(new LinkedHashMap<Integer, List<Map<String, Object>>>());
                                     cs.registerOutParameter(i + 1, OracleTypes.CURSOR);
                                     break;
                             }
@@ -300,7 +309,7 @@ public abstract class BizBase {
                                 case CURSOR:
                                     // sql 결과
 
-                                    List<Map<String, DbTypeDTO>> tmp = new ArrayList<Map<String, DbTypeDTO>>();
+                                    List<Map<String, Object>> tmp = new ArrayList<Map<String, Object>>();
 
                                     if (cs.getObject(i + 1) != null) {
                                         try (ResultSet rs = (ResultSet) cs.getObject(i + 1)) {
@@ -309,9 +318,9 @@ public abstract class BizBase {
                                             int columnCount = rsmd.getColumnCount();
 
                                             while (rs.next()) {
-                                                Map<String, DbTypeDTO> row = new LinkedHashMap<>();
+                                                Map<String, Object> row = new LinkedHashMap<>();
                                                 for (int j = 1; j <= columnCount; j++) {
-                                                    row.put(rsmd.getColumnLabel(j), readCol(rs, rsmd, j));
+                                                    row.put(rsmd.getColumnLabel(j), readCol(rs, rsmd, j).getObj());
                                                 }
                                                 tmp.add(row);
                                             }
@@ -358,16 +367,6 @@ public abstract class BizBase {
     }
 
     public DbDto callSql(String sql) {
-        try{
-            SourcName def = SourcName.valueOf(mainSelect.toUpperCase());
-            return callSql(def, sql);
-        } catch (Exception e) {
-            return DbDto.builder().errFlag("Y").errCode("SERVER").errMsg(e.getMessage()).build();
-        }
-
-    }
-
-    public DbDto callSql(SourcName type, String sql) {
         DbDto ret = null;
 
         try {
@@ -375,15 +374,15 @@ public abstract class BizBase {
                  ResultSet rs = cs.executeQuery(sql)) {
 
                 ret = new DbDto();
-                ret.setResult(new LinkedHashMap<Integer, List<Map<String, DbTypeDTO>>>());
-                var tmp_array = new ArrayList<Map<String, DbTypeDTO>>();
+                ret.setResult(new LinkedHashMap<Integer, List<Map<String, Object>>>());
+                var tmp_array = new ArrayList<Map<String, Object>>();
                 ResultSetMetaData meta = rs.getMetaData();
                 int columnCount = meta.getColumnCount();
 
                 while (rs.next()) {
-                    Map<String, DbTypeDTO> row = new LinkedHashMap<>();
+                    Map<String, Object> row = new LinkedHashMap<>();
                     for (int i = 1; i <= columnCount; i++) {
-                        row.put(meta.getColumnLabel(i), readCol(rs, meta, i));
+                        row.put(meta.getColumnLabel(i), readCol(rs, meta, i).getObj());
                     }
                     tmp_array.add(row);
                 }

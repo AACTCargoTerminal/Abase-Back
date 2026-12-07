@@ -5,6 +5,7 @@ import com.aact.authservice.dto.LoginReq;
 import com.aact.authservice.dto.SetUserDTO;
 import com.aact.common.ResponseDTO;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
@@ -18,7 +19,7 @@ public interface UserSevice {
      * @param hReq HTTP 요청 정보
      * @return
      */
-    ResponseDTO<?> login(LoginReq.LoginDTO dto, HttpServletRequest hReq);
+    ResponseDTO<?> login(LoginReq.LoginDTO dto, HttpServletRequest hReq, HttpServletResponse hRes);
 
     /**
      * 웹에서 5분마다 주기적으로 정상세션인지 확인용도 HttpFilter에서 점검함

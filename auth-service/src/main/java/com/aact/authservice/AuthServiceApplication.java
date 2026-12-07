@@ -2,15 +2,19 @@ package com.aact.authservice;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-@SpringBootApplication
+@SpringBootApplication(exclude = {
+        DataSourceAutoConfiguration.class
+})
 @ComponentScan(basePackages = {
         "com.aact.authservice",
-        "com.aact.web",
-        "com.aact.commonDb.dbsource",
-        "com.aact.commonClient"
+        "com.aact.common.secureBean",
+        "com.aact.common.dbBean",
+        "com.aact.common.bean",
+        "com.aact.common.clientService"
 })
 @EnableScheduling
 public class AuthServiceApplication {

@@ -9,9 +9,10 @@ import org.springframework.context.annotation.ComponentScan;
         DataSourceAutoConfiguration.class
 })
 @ComponentScan(basePackages = {
+        "com.aact.common.bean",
+        "com.aact.common.dbBean",
+        "com.aact.common.secureBean",
         "com.aact.sysservice",
-        "com.aact.web",
-        "com.aact.commonDb.dbsource"
 })
 public class SysServiceApplication {
 

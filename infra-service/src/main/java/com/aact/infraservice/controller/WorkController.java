@@ -3,7 +3,7 @@ package com.aact.infraservice.controller;
 
 import com.aact.common.ResponseDTO;
 import com.aact.common.SysException;
-import com.aact.infraservice.dto.CapsTimeDTO;
+import com.aact.common.CapsTimeDTO;
 import com.aact.infraservice.dto.WorkDTO;
 import com.aact.infraservice.service.WorkService;
 import lombok.RequiredArgsConstructor;
