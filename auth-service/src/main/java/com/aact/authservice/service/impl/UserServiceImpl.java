@@ -3,14 +3,15 @@ package com.aact.authservice.service.impl;
 import com.aact.authservice.dto.InfraUser;
 import com.aact.authservice.dto.LoginReq;
 import com.aact.authservice.dto.SetUserDTO;
-import com.aact.authservice.repo.UserRepo;
+import com.aact.common.repo.UserRepo;
 import com.aact.authservice.service.UserSevice;
 import com.aact.common.*;
 import com.aact.common.ServiceBase;
-import com.aact.commonClient.service.ClientService;
-import com.aact.commonClient.service.FileClientService;
+import com.aact.common.clientService.ClientService;
+import com.aact.common.clientService.FileClientService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -21,6 +22,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -38,94 +40,185 @@ import java.util.*;
 @RequiredArgsConstructor
 public class UserServiceImpl extends ServiceBase implements UserSevice {
 
-    private final ObjectProvider<UserRepo> userRepo;
     private final StringRedisTemplate stringRedisTemplate;
-    private final RedisTemplate<String, Object> redisTemplate;
     private final ClientService clientService;
     private final FileClientService fileClientService;
+    private final CsrfTokenRepository csrfTokenRepository;
 
     @Override
-    public ResponseDTO<?> login(LoginReq.LoginDTO dto, HttpServletRequest hReq){
-        UserRepo repo = userRepo.getObject();
-        return execute(repo,()-> {
-            DbDto ret = repo.getLogin(dto.username(), dto.password());
+    public ResponseDTO<?> login(LoginReq.LoginDTO dto, HttpServletRequest hReq, HttpServletResponse hRes){
+        UserRepo repo = new UserRepo();
 
-            if (ret.getErrFlag().equalsIgnoreCase("N")) {
-                var res = ResponseDTO.from(ret);
-                String sid = ((BigDecimal) res.getData().get(0).get(0).get("USER_SID")).toPlainString();
-                String terminal = ((String) res.getData().get(0).get(0).get("TERMINAL_CODE_WORK"));
-                if (!dto.terminal().equals("")) {
-                    if (terminal != null && !terminal.equalsIgnoreCase(dto.terminal())
-                            && !terminal.equalsIgnoreCase("")) {
-                        throw new BizException("login","터미널 정보가 일치 하지 않습니다.");
-                    }
-                }
+        return execute(repo, () -> {
 
-                DbDto relRet = repo.getUserRel(Util.getDecimal(sid),"Y","KOR", Util.getGUID(),dto.username(),hReq.getRemoteAddr(),"login");
+            DbDto ret = repo.getLogin(
+                    dto.username(),
+                    dto.password()
+            );
 
-                ResponseDTO<Map<Integer, List<Map<String, Object>>>> chgRet = ResponseDTO.from(relRet);
+            // 로그인 실패 확인
+            if (!"N".equalsIgnoreCase(ret.getErrFlag())) {
 
-                if(chgRet.getErrFlag().equals("Y")){
-                    throw new BizException("login",chgRet.getErrMsg());
-                }
-
-                String menuMode =dto.menuType();
-
-                if(menuMode!=null&&menuMode.equals("INTRA")){
-                    if(chgRet.getData().get(0)!=null&&!chgRet.getData().get(0).isEmpty()){
-                        List<Map<String, Object>> tmpObj = chgRet.getData().get(0);
-                        Map<String,Object> findObj = tmpObj.stream().filter((m)->Util.getStrChk(m.get("CLASS_CODE")).equals("HRPAT")).findFirst().orElse(null);
-
-                        if(findObj==null){
-                            throw new BizException("login","파트 확인요청");
-                        }
-                        findObj = tmpObj.stream().filter((m)->Util.getStrChk(m.get("CLASS_CODE")).equals("TRMCD")).findFirst().orElse(null);
-
-                        if(findObj==null){
-                            throw new BizException("login","터미널 확인요청");
-                        }
-
-                        findObj = tmpObj.stream().filter((m)->Util.getStrChk(m.get("CLASS_CODE")).equals("HRWDT")&&(Util.getStrChk(m.get("CODE_CODE")).equals("A")||Util.getStrChk(m.get("CODE_CODE")).equals("C"))).findFirst().orElse(null);
-
-                        if(findObj==null){
-                            throw new BizException("login","입사일 및 그룹 입사일 확인요청");
-                        }
-
-                    }else{
-                        throw new BizException("login","파트, 터미널, 입사일 설정 확인 요청");
-                    }
-
-                }
-
-                HttpSession session = hReq.getSession(true);
-                ClsUserInfo info = ClsUserInfo.from(res.getData().get(0).get(0), hReq.getRemoteAddr());
-                info.setRelArray(chgRet.getData().get(0));
-                info.setSesId(session.getId());
-                session.setAttribute("USER_PROFILE", info);
-                String userKey = "sess:user:" + sid;
-                String newSessionId = session.getId();
-
-                String oldSession = stringRedisTemplate.opsForValue().get(userKey);
-
-                if (oldSession != null && !oldSession.equals(newSessionId)) {
-                    stringRedisTemplate.opsForValue().set(
-                            "sess:kill-reason:" + oldSession,
-                            "KICKED_BY_LOGIN|" + sid + "|" + newSessionId
+                if ("SP_USER_NOT_FOUND".equalsIgnoreCase(ret.getErrCode())) {
+                    throw new BizException(
+                            "login", "사용자 아이디가 잘못되었습니다."
                     );
                 }
 
-                stringRedisTemplate.opsForValue().set(
-                        userKey,
-                        newSessionId,
-                        Duration.ofMinutes(30)
-                );
-            }else{
-                if (ret.getErrCode().equalsIgnoreCase("SP_USER_NOT_FOUND")) {
-                    throw new BizException("login","사용자 아이디가 잘못되었습니다.");
-                }
-                throw new BizException("login",ret.getErrMsg());
+                throw new BizException("login", ret.getErrMsg());
             }
-            return ResponseDTO.builder().errFlag("N").errMsg("로그인완료").build();
+
+            Map<String, Object> user = ret.getResult().get(0).get(0);
+
+            String sid = ((BigDecimal) user.get("USER_SID")).toPlainString();
+
+            String terminal = (String) user.get("TERMINAL_CODE_WORK");
+
+            // 터미널 검증
+            if (dto.terminal() != null && !dto.terminal().isBlank()) {
+
+                if (terminal != null
+                        && !terminal.isBlank()
+                        && !terminal.equalsIgnoreCase(dto.terminal())) {
+
+                    throw new BizException(
+                            "login", "터미널 정보가 일치 하지 않습니다."
+                    );
+                }
+            }
+
+            // 사용자 관계 조회
+            DbDto relRet = repo.getUserRel(
+                    Util.getDecimal(sid),
+                    "Y",
+                    "KOR",
+                    Util.getGUID(),
+                    dto.username(),
+                    hReq.getRemoteAddr(),
+                    "login"
+            );
+
+            if ("Y".equals(relRet.getErrFlag())) {
+                throw new BizException("login", relRet.getErrMsg());
+            }
+
+            List<Map<String, Object>> relations =
+                    relRet.getResult().get(0);
+
+            // INTRA 로그인 검증
+            if ("INTRA".equals(dto.menuType())) {
+
+                if (relations == null || relations.isEmpty()) {
+                    throw new BizException(
+                            "login", "파트, 터미널, 입사일 설정 확인 요청"
+                    );
+                }
+
+                boolean hasPart = relations.stream().anyMatch(m ->
+                        "HRPAT".equals(
+                                Util.getStrChk(m.get("CLASS_CODE"))
+                        )
+                );
+
+                if (!hasPart) {
+                    throw new BizException("login", "파트 확인요청");
+                }
+
+                boolean hasTerminal = relations.stream().anyMatch(m ->
+                        "TRMCD".equals(
+                                Util.getStrChk(m.get("CLASS_CODE"))
+                        )
+                );
+
+                if (!hasTerminal) {
+                    throw new BizException("login", "터미널 확인요청");
+                }
+
+                boolean hasWorkDate = relations.stream().anyMatch(m ->
+                        "HRWDT".equals(
+                                Util.getStrChk(m.get("CLASS_CODE"))
+                        )
+                                && (
+                                "A".equals(Util.getStrChk(m.get("CODE_CODE")))
+                                        || "C".equals(Util.getStrChk(m.get("CODE_CODE")))
+                        )
+                );
+
+                if (!hasWorkDate) {
+                    throw new BizException(
+                            "login", "입사일 및 그룹 입사일 확인요청"
+                    );
+                }
+            }
+
+            // ==========================================
+            // 1. 사용자 정보 구성
+            // ==========================================
+            ClsUserInfo info = ClsUserInfo.from(
+                    user,
+                    hReq.getRemoteAddr()
+            );
+
+            info.setRelArray(relations);
+
+            // ==========================================
+            // 2. 기존 세션 조회
+            // ==========================================
+            HttpSession session = hReq.getSession(true);
+
+            String previousSessionId = session.getId();
+
+            // ==========================================
+            // 3. 로그인 성공 시 세션 ID 변경
+            // ==========================================
+            String newSessionId = hReq.changeSessionId();
+
+            // ==========================================
+            // 4. 로그인 전 CSRF 토큰 제거
+            // ==========================================
+            csrfTokenRepository.saveToken(null, hReq, hRes);
+
+            // ==========================================
+            // 5. 로그인 세션 설정
+            // ==========================================
+            session.setMaxInactiveInterval(30 * 60);
+
+            info.setSesId(newSessionId);
+
+            session.setAttribute("USER_PROFILE", info);
+
+            // ==========================================
+            // 6. Redis 로그인 매핑 등록
+            // ==========================================
+            String userKey = "sess:user:" + info.getUserSid();
+
+            // 신규 세션 등록과 기존 세션 조회를 원자적으로 처리
+            String oldSession = stringRedisTemplate.opsForValue()
+                    .getAndSet(userKey, newSessionId);
+
+            stringRedisTemplate.expire(
+                    userKey,
+                    Duration.ofSeconds(session.getMaxInactiveInterval())
+            );
+
+            // ==========================================
+            // 7. 기존 로그인 사용자 차단
+            // ==========================================
+            if (oldSession != null
+                    && !oldSession.equals(newSessionId)
+                    && !oldSession.equals(previousSessionId)) {
+
+                stringRedisTemplate.opsForValue().set(
+                        "sess:kill-reason:" + oldSession,
+                        "KICKED_BY_LOGIN|" + sid + "|" + newSessionId,
+                        Duration.ofMinutes(10)
+                );
+            }
+
+            return ResponseDTO.builder()
+                    .errFlag("N")
+                    .errMsg("로그인완료")
+                    .build();
         });
     }
     @Override
@@ -159,11 +252,15 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
     public ResponseDTO<?> buildMenu() {
 
         ClsUserInfo info = UserContext.get();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
         return execute(repo,()->{
             DbDto dbRet = repo.getMenu(info.getUserId(), info.getMenuMode());
 
-            return okOrThrow("buildMenu", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("buildMenu", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
 
 
@@ -171,54 +268,70 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
     @Override
     public ResponseDTO<?> getUserM010_003(String userId) {
         ClsUserInfo info = UserContext.get();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
         return execute(repo,()->{
             DbDto dbRet = repo.getUserM010_003(userId, info.getUserLang(), Util.getGUID(), info.getUserId(),
                     info.getUserIpAddress(), info.getPgmId());
 
-            return okOrThrow("getUserM010_003", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getUserM010_003", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
 
     }
     @Override
     public ResponseDTO<?> getUserRel(BigDecimal userSid,String usableFlag) {
         ClsUserInfo info = UserContext.get();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
         return execute(repo,()->{
             DbDto dbRet = repo.getUserRel(userSid, usableFlag,info.getUserLang(), Util.getGUID(), info.getUserId(),
                     info.getUserIpAddress(), info.getPgmId());
 
-            return okOrThrow("getUserRel", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getUserRel", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
 
     }
     @Override
     public ResponseDTO<?> setUserDelete(String userId) {
         ClsUserInfo info = UserContext.get();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
         return execute(repo,()->{
             DbDto dbRet = repo.setUserDelete(userId, "N",info.getUserLang(), Util.getGUID(), info.getUserId(),
                     info.getUserIpAddress(), info.getPgmId());
 
-            return okOrThrow("setUserDelete", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("setUserDelete", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
 
     }
     @Override
     public ResponseDTO<?> getUserList(String deptCode,String userId,String userName,String usableFlag){
         ClsUserInfo info = UserContext.get();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
         return execute(repo,()->{
             DbDto dbRet = repo.getUserL010_002(deptCode,userId,userName,usableFlag,info.getUserLang(), Util.getGUID(), info.getUserId(),
                     info.getUserIpAddress(), info.getPgmId());
 
-            return okOrThrow("getUserList", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getUserList", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setUserInfo(HttpServletRequest req, SetUserDTO dto) {
         ClsUserInfo info = UserContext.get();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
         return execute(repo,()->{
             DbDto dbRet = null;
             String pass = "";
@@ -228,8 +341,8 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                     info.getUserIpAddress(), info.getPgmId());
 
             if (dbRet.getErrFlag().equalsIgnoreCase("N")) {
-                pass = (String) dbRet.getResult().get(0).get(0).get("USER_PASSWORD").getObj();
-                passHp = (String) dbRet.getResult().get(0).get(0).get("USER_PASSWORD_HP").getObj();
+                pass = (String) dbRet.getResult().get(0).get(0).get("USER_PASSWORD");
+                passHp = (String) dbRet.getResult().get(0).get(0).get("USER_PASSWORD_HP");
             } else {
                 throw new BizException("setUserInfo", dbRet.getErrMsg());
             }
@@ -242,22 +355,22 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                 passHp = dto.getPassHp();
             }
 
-            Map<String,DbTypeDTO> tmp = dbRet.getResult().get(0).get(0);
+            Map<String,Object> tmp = dbRet.getResult().get(0).get(0);
 
-            String companyCode = Util.getStrChk(tmp.get("COMPANY_CODE").getObj());
-            String branchCode = Util.getStrChk(tmp.get("BRANCH_CODE").getObj());
-            String departmentCode = Util.getStrChk(tmp.get("DEPARTMENT_CODE").getObj());
-            String emailAddress = Util.getStrChk(tmp.get("EMAIL_ADDRESS").getObj());
-            String phoneNo = Util.getStrChk(tmp.get("PHONE_NO").getObj());
-            String mobileNo = Util.getStrChk(tmp.get("MOBILE_NO").getObj());
-            String faxNo = Util.getStrChk(tmp.get("FAX_NO").getObj());
-            String terminalCode = Util.getStrChk(tmp.get("TERMINAL_CODE_WORK").getObj());
-            String terminalName = Util.getStrChk(tmp.get("TERMINAL_NAME_WORK").getObj());
-            String authWorktimelineYn = Util.getStrChk(tmp.get("AUTH_WORKTIMELINE_YN").getObj());
-            String authBoardWriteYn = Util.getStrChk(tmp.get("AUTH_BOARD_WRITE_YN").getObj());
-            String authInCancelYn = Util.getStrChk(tmp.get("AUTH_IN_CANCEL_YN").getObj());
-            String authBoardhpWriteYn = Util.getStrChk(tmp.get("AUTH_BOARDHP_WRITE_YN").getObj());
-            String authItBoardYn = Util.getStrChk(tmp.get("AUTH_IT_BOARD_YN").getObj());;
+            String companyCode = Util.getStrChk(tmp.get("COMPANY_CODE"));
+            String branchCode = Util.getStrChk(tmp.get("BRANCH_CODE"));
+            String departmentCode = Util.getStrChk(tmp.get("DEPARTMENT_CODE"));
+            String emailAddress = Util.getStrChk(tmp.get("EMAIL_ADDRESS"));
+            String phoneNo = Util.getStrChk(tmp.get("PHONE_NO"));
+            String mobileNo = Util.getStrChk(tmp.get("MOBILE_NO"));
+            String faxNo = Util.getStrChk(tmp.get("FAX_NO"));
+            String terminalCode = Util.getStrChk(tmp.get("TERMINAL_CODE_WORK"));
+            String terminalName = Util.getStrChk(tmp.get("TERMINAL_NAME_WORK"));
+            String authWorktimelineYn = Util.getStrChk(tmp.get("AUTH_WORKTIMELINE_YN"));
+            String authBoardWriteYn = Util.getStrChk(tmp.get("AUTH_BOARD_WRITE_YN"));
+            String authInCancelYn = Util.getStrChk(tmp.get("AUTH_IN_CANCEL_YN"));
+            String authBoardhpWriteYn = Util.getStrChk(tmp.get("AUTH_BOARDHP_WRITE_YN"));
+            String authItBoardYn = Util.getStrChk(tmp.get("AUTH_IT_BOARD_YN"));;
 
             dbRet = repo.setUserInfo(info.getUserId(),"", pass, passHp, dto.getUserName(), dto.getUserName2(),
                     companyCode, branchCode, departmentCode, dto.getLangCode(), emailAddress,
@@ -276,13 +389,13 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
             HttpSession session = req.getSession(false);
             session.setAttribute("USER_PROFILE", info);
 
-            return okOrThrow("setUserInfo", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setUserInfoMgm(InfraUser.SaveUserDTO dto) {
         ClsUserInfo info = UserContext.get();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
 
         return execute(repo,()->{
             DbDto dbRet = null;
@@ -340,14 +453,15 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
             if(userSid.compareTo(BigDecimal.ZERO)==0){
                 throw new BizException("setUserInfoMgm", "유저 정보 저장실패 HR 설정 불가능");
             }
-            return okOrThrow("setUserInfoMgm", dbRet);
+
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> getPgmInfo(String pgmId) {
         ClsUserInfo info = UserContext.get();
         StringBuilder sql = new StringBuilder();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
         sql.append(
                 "SELECT PROGRAM_SID, PROGRAM_ID, PROGRAM_PATH, PROGRAM_FILE_NAME, SYS_FUNCTION.FCM_GET_OBJECT_NAME_BY_SID(PROGRAM_SID, '"
                         + info.getUserLang() + "') PROGRAM_NAME ");
@@ -357,13 +471,17 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
         return execute(repo,()->{
             DbDto dbRet = repo.callSql(sql.toString());
 
-            return okOrThrow("getPgmInfo", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getPgmInfo", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
 
     }
     @Override
     public ResponseDTO<?> getUserSign(String userId){
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
         StringBuilder sql = new StringBuilder();
         sql.append("SELECT TUS.MIME_TYPE,TUS.DATA ");
         sql.append("FROM TCM_USER_MASTER TUM ");
@@ -375,13 +493,19 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
         return execute(repo,()->{
             DbDto dbRet = repo.callSql(sql.toString());
 
-            return okOrThrow("getUserSign", dbRet);
+
+
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getUserSign", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setUserSign(HttpServletRequest req, List<MultipartFile> files) {
         ClsUserInfo info = UserContext.get();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
 
         return execute(repo,()->{
             if(files==null||files.isEmpty()){
@@ -420,8 +544,7 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                 info.setSignData(pngBytes);
                 session.setAttribute("USER_PROFILE", info);
 
-                return okOrThrow("setUserSign",
-                        ResponseDTO.builder().errFlag("N").errMsg(dbRet.getErrMsg()).build());
+                return ResponseDTO.setSuc(dbRet);
 
             } catch (IOException ex) {
                 throw new SysException("setUserSign", ex.getMessage());
@@ -582,7 +705,7 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
     @Override
     public ResponseDTO<?> getUserGroup(){
         ClsUserInfo info = UserContext.get();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
         DbDto dbRet = null;
         dbRet = execute(repo, () -> {
 
@@ -892,7 +1015,7 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
     @Override
     public ResponseDTO<?> setUserGroup(InfraUser.UserGroupDTO dto){
         ClsUserInfo info = UserContext.get();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
 
         return execute(repo,()->{
             DbDto dbRet = null;
@@ -995,28 +1118,28 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                         }
 
                         if(!dbRet.getResult().get(0).isEmpty()){
-                            companyCode = Util.getStrChk(dbRet.getResult().get(0).get(0).get("COMPANY_CODE").getObj());
-                            branchCode = Util.getStrChk(dbRet.getResult().get(0).get(0).get("BRANCH_CODE").getObj());
-                            deptCode = Util.getStrChk(dbRet.getResult().get(0).get(0).get("DEPARTMENT_CODE").getObj());
-                            langCode =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("DEFAULT_LANGUAGE_CODE").getObj());
-                            email =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("EMAIL_ADDRESS").getObj());
-                            phone =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("PHONE_NO").getObj());
-                            mobile =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("MOBILE_NO").getObj());
-                            fax =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("FAX_NO").getObj());
-                            workYn =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("AUTH_WORKTIMELINE_YN").getObj());
-                            boardYn =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("AUTH_BOARD_WRITE_YN").getObj());
-                            inYn =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("AUTH_IN_CANCEL_YN").getObj());
-                            boardHpYn =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("AUTH_BOARDHP_WRITE_YN").getObj());
-                            itYn =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("AUTH_IT_BOARD_YN").getObj());
+                            companyCode = Util.getStrChk(dbRet.getResult().get(0).get(0).get("COMPANY_CODE"));
+                            branchCode = Util.getStrChk(dbRet.getResult().get(0).get(0).get("BRANCH_CODE"));
+                            deptCode = Util.getStrChk(dbRet.getResult().get(0).get(0).get("DEPARTMENT_CODE"));
+                            langCode =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("DEFAULT_LANGUAGE_CODE"));
+                            email =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("EMAIL_ADDRESS"));
+                            phone =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("PHONE_NO"));
+                            mobile =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("MOBILE_NO"));
+                            fax =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("FAX_NO"));
+                            workYn =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("AUTH_WORKTIMELINE_YN"));
+                            boardYn =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("AUTH_BOARD_WRITE_YN"));
+                            inYn =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("AUTH_IN_CANCEL_YN"));
+                            boardHpYn =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("AUTH_BOARDHP_WRITE_YN"));
+                            itYn =  Util.getStrChk(dbRet.getResult().get(0).get(0).get("AUTH_IT_BOARD_YN"));
                         }
 
                         dbRet = repo.setUserInfo(userRow.getUserId(),"", pass
-                                , Util.getStrChk(dbRet.getResult().get(0).get(0).get("USER_PASSWORD_HP").getObj())
-                                , Util.getStrChk(dbRet.getResult().get(0).get(0).get("USER_NAME1").getObj()),
-                                Util.getStrChk(dbRet.getResult().get(0).get(0).get("USER_NAME2").getObj())
+                                , Util.getStrChk(dbRet.getResult().get(0).get(0).get("USER_PASSWORD_HP"))
+                                , Util.getStrChk(dbRet.getResult().get(0).get(0).get("USER_NAME1")),
+                                Util.getStrChk(dbRet.getResult().get(0).get(0).get("USER_NAME2"))
                                 ,companyCode,branchCode,deptCode,
-                                langCode,email,phone,mobile,fax, Util.getStrChk(dbRet.getResult().get(0).get(0).get("TERMINAL_CODE_WORK").getObj()),
-                                Util.getStrChk(dbRet.getResult().get(0).get(0).get("TERMINAL_NAME_WORK").getObj()),
+                                langCode,email,phone,mobile,fax, Util.getStrChk(dbRet.getResult().get(0).get(0).get("TERMINAL_CODE_WORK")),
+                                Util.getStrChk(dbRet.getResult().get(0).get(0).get("TERMINAL_NAME_WORK")),
                                 workYn,boardYn,inYn,boardHpYn,itYn,
                                 info.getUserLang(), Util.getGUID(), info.getUserId(), info.getUserIpAddress(), info.getPgmId());
                         if (dbRet.getErrFlag().equals("Y")) {
@@ -1034,10 +1157,10 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                         throw new BizException("setUserGroup", dbRet.getErrMsg());
                     }
 
-                    List<Map<String,DbTypeDTO>> relDt = dbRet.getResult().get(0);
+                    List<Map<String,Object>> relDt = dbRet.getResult().get(0);
 
-                    Map<String,DbTypeDTO> hrwdtSelect = relDt.stream()
-                            .filter(v->v.get("CLASS_CODE").getObj().equals("HRWDT")&&v.get("CODE_CODE").getObj().equals("A"))
+                    Map<String,Object> hrwdtSelect = relDt.stream()
+                            .filter(v->v.get("CLASS_CODE").equals("HRWDT")&&v.get("CODE_CODE").equals("A"))
                             .findFirst().orElse(null);
                     if(hrwdtSelect==null){
                         dbRet = repo.setUserRel(userSid,"HRWDT","A",
@@ -1049,8 +1172,8 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                     }
 
                     if(!userRow.getGroupJoinDate().isEmpty()){
-                        Map<String,DbTypeDTO> hrwdtSelectC = relDt.stream()
-                                .filter(v->v.get("CLASS_CODE").getObj().equals("HRWDT")&&v.get("CODE_CODE").getObj().equals("C"))
+                        Map<String,Object> hrwdtSelectC = relDt.stream()
+                                .filter(v->v.get("CLASS_CODE").equals("HRWDT")&&v.get("CODE_CODE").equals("C"))
                                 .findFirst().orElse(null);
                         if(hrwdtSelectC==null){
                             dbRet = repo.setUserRel(userSid,"HRWDT","C",
@@ -1061,13 +1184,13 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                             }
                         }
                     }
-                    Map<String, DbTypeDTO> hrpatSelect = relDt.stream()
+                    Map<String, Object> hrpatSelect = relDt.stream()
                             .filter(v -> "HRPAT".equals(
-                                    Util.getStrChk(v.get("CLASS_CODE").getObj())
+                                    Util.getStrChk(v.get("CLASS_CODE"))
                             ))
-                            .filter(v -> !Util.getStrChk(v.get("VALUE1").getObj()).isEmpty())
+                            .filter(v -> !Util.getStrChk(v.get("VALUE1")).isEmpty())
                             .max(Comparator.comparing(
-                                    v -> Util.getStrChk(v.get("VALUE1").getObj())
+                                    v -> Util.getStrChk(v.get("VALUE1"))
                             ))
                             .orElse(null);
                     if(hrpatSelect==null){
@@ -1086,8 +1209,8 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                         throw new BizException("setUserGroup", dbRet.getErrMsg());
                     }
 
-                    Map<String,DbTypeDTO> hrwktSelect = relDt.stream()
-                            .filter(v->v.get("CLASS_CODE").getObj().equals("HRWKT")&&v.get("CODE_CODE").getObj().equals("A"))
+                    Map<String,Object> hrwktSelect = relDt.stream()
+                            .filter(v->v.get("CLASS_CODE").equals("HRWKT")&&v.get("CODE_CODE").equals("A"))
                             .findFirst().orElse(null);
                     if(hrwktSelect==null&&userRow.getWorkType().equals("Y")){
                         dbRet = repo.setUserRel(userSid,"HRWKT","A",
@@ -1098,8 +1221,8 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                         }
                     }
 
-                    Map<String,DbTypeDTO> hrwktSelect2 = relDt.stream()
-                            .filter(v->v.get("CLASS_CODE").getObj().equals("HRWKT")&&v.get("CODE_CODE").getObj().equals("C"))
+                    Map<String,Object> hrwktSelect2 = relDt.stream()
+                            .filter(v->v.get("CLASS_CODE").equals("HRWKT")&&v.get("CODE_CODE").equals("C"))
                             .findFirst().orElse(null);
                     if(hrwktSelect2==null&&userRow.getWorkType2().equals("Y")){
                         dbRet = repo.setUserRel(userSid,"HRWKT","C",
@@ -1117,8 +1240,8 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                             if(postnSelect == null){
                                 throw new BizException("setUserGroup", positionRow.getPosition()+"팀명과 일치하는 것은 없습니다.");
                             }
-                            Map<String,DbTypeDTO> hrtauSelect = relDt.stream()
-                                    .filter(v->v.get("CLASS_CODE").getObj().equals("HRTAU") &&
+                            Map<String,Object> hrtauSelect = relDt.stream()
+                                    .filter(v->v.get("CLASS_CODE").equals("HRTAU") &&
                                             v.get("CODE_CODE").equals(positionRow.getTeamCode()))
                                     .findFirst().orElse(null);
                             if(hrtauSelect == null){
@@ -1134,14 +1257,14 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                 }
             }
 
-            return okOrThrow("setUserRel", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setUserRel(InfraUser.UserArrayRelDTO dtos) {
 
         ClsUserInfo info = UserContext.get();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
 
         return execute(repo,()->{
             DbDto dbRet = null;
@@ -1158,35 +1281,16 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                 if (sessionKey == null) {
                     continue;
                 }
-                ClsUserInfo userProfile = (ClsUserInfo) redisTemplate.opsForHash()
-                        .get(sessionKey, "sessionAttr:USER_PROFILE");
-
-
-
-                if (userProfile != null) {
-
-                    DbDto dbDto = repo.getUserRel(row.userSid(),"Y","KOR", Util.getGUID(),info.getUserId(),info.getUserIpAddress(),"login");
-
-                    ResponseDTO<Map<Integer, List<Map<String, Object>>>> ret = ResponseDTO.from(dbDto);
-
-                    userProfile.setRelArray(ret.getData().get(0));
-
-                    redisTemplate.opsForHash().put(
-                            sessionKey,
-                            "sessionAttr:USER_PROFILE",
-                            userProfile
-                    );
-                }
             }
 
-            return okOrThrow("setUserRel", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
 
     }
     @Override
     public ResponseDTO<?> delUserRel(List<InfraUser.UserRelDTO>dtos){
         ClsUserInfo info = UserContext.get();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
         return execute(repo,()->{
             DbDto dbRet = null;
 
@@ -1201,13 +1305,14 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                 }
             }
 
-            return okOrThrow("delUserRel", dbRet);});
+            return ResponseDTO.setSuc(dbRet);
+        });
     }
 
     @Override
     public ResponseDTO<?> setUserM010_014(InfraUser.UserRelFileDTO dto) {
         ClsUserInfo info = UserContext.get();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
         return execute(repo,()->{
             DbDto dbRet = null;
 
@@ -1239,13 +1344,14 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
             }
 
 
-            return okOrThrow("setUserM010_014", dbRet);});
+            return ResponseDTO.setSuc(dbRet);
+        });
     }
 
     @Override
     public ResponseDTO<?> getUserM010_004(BigDecimal userSid, String type) {
         ClsUserInfo info = UserContext.get();
-        UserRepo repo = userRepo.getObject();
+        UserRepo repo = new UserRepo();
         return execute(repo,()->{
             DbDto dbRet = null;
             ResponseDTO<byte[]> imgRet = null;
@@ -1259,19 +1365,20 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
             }
 
             List<Map<String,Object>> tmpRet = new ArrayList<>();
-            for(Map<String,DbTypeDTO> row : dbRet.getResult().get(0)){
-                String fullPath = Util.getStrChk(row.get("FULL_PATH").getObj());
+            for(Map<String,Object> row : dbRet.getResult().get(0)){
+                String fullPath = Util.getStrChk(row.get("FULL_PATH"));
                 imgRet = fileClientService.fileRead(fullPath);
                 Map<String,Object> tmpMap = new LinkedHashMap<>();
-                tmpMap.put("MIME", Util.getStrChk(row.get("MIME").getObj()));
-                tmpMap.put("FILE_NAME", Util.getStrChk(row.get("FILE_NAME").getObj()));
+                tmpMap.put("MIME", Util.getStrChk(row.get("MIME")));
+                tmpMap.put("FILE_NAME", Util.getStrChk(row.get("FILE_NAME")));
                 tmpMap.put("DATA",imgRet.getData());
                 tmpRet.add(tmpMap);
             }
 
             ret = new ResponseDTO<>("N","조회완료",tmpRet);
 
-            return okOrThrow("getUserM010_004", ret);});
+            return ret;
+        });
     }
 
     private void setCellValue(Row row, int index, String value) {

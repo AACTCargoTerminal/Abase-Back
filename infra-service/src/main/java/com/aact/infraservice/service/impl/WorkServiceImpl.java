@@ -2,33 +2,29 @@ package com.aact.infraservice.service.impl;
 
 import com.aact.common.*;
 import com.aact.common.ServiceBase;
-import com.aact.commonClient.service.ClientService;
-import com.aact.commonClient.service.FileClientService;
+import com.aact.common.clientService.ClientService;
+import com.aact.common.clientService.FileClientService;
 import com.aact.infraservice.dto.CapsGetType;
-import com.aact.infraservice.dto.CapsTimeDTO;
+import com.aact.common.CapsTimeDTO;
 import com.aact.infraservice.dto.ExcelDTO;
 import com.aact.infraservice.dto.WorkDTO;
-import com.aact.infraservice.repo.WorkRepo;
+import com.aact.common.repo.WorkRepo;
 import com.aact.infraservice.service.WorkService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.usermodel.Font;
 import org.apache.poi.ss.util.CellRangeAddress;
-import org.apache.poi.ss.util.RegionUtil;
 import org.apache.poi.util.Units;
 import org.apache.poi.xssf.usermodel.*;
-import org.openxmlformats.schemas.spreadsheetml.x2006.main.CTFont;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 
 import java.io.*;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,7 +41,6 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class WorkServiceImpl extends ServiceBase implements WorkService {
 
-    private final ObjectProvider<WorkRepo> workRepoProvider;
     private final CapsServiceImpl capsServiceImpl;
     private final FileClientService fileClientService;
     private final ClientService clientService;
@@ -57,32 +52,40 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     @Override
     public ResponseDTO<?> getWorkM010_002(String date, String deptCode, String terminalCode,String approveFlag) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
 
         return execute(repo, () -> {
             DbDto dbRet = repo.getWorkL010_005(date, deptCode, terminalCode, info.getUserLang(), Util.getGUID(),
                     info.getUserId(), info.getUserIpAddress(), info.getPgmId());
 
-            return okOrThrow("getWorkM010_002", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getWorkM010_002", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> getWorkL010_008(WorkDTO.HrSearchDTO dto) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
 
         return execute(repo, () -> {
             DbDto dbRet = repo.getWorkL010_008(dto.type(),dto.reqFlag(),dto.deptCode(),dto.terminalCode(),dto.toDate(),dto.fromDate(),dto.date(),dto.userName(),
                     dto.otFlag(),info.getUserLang(), Util.getGUID(),
                     info.getUserId(), info.getUserIpAddress(), info.getPgmId());
 
-            return okOrThrow("getWorkL010_008", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getWorkL010_008", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> getWorkL010_009(String date,BigDecimal userSid,BigDecimal seq) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
 
         return execute(repo, () -> {
             String yyyy = date.substring(0,4);
@@ -91,13 +94,17 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             DbDto dbRet = repo.getWorkL010_009(yyyy,mon,userSid,Util.getStrChk(day),seq,info.getUserLang(), Util.getGUID(),
                     info.getUserId(), info.getUserIpAddress(), info.getPgmId());
 
-            return okOrThrow("getWorkL010_009", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getWorkL010_009", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setWorkL010_018(WorkDTO.HrReqSaveDTO dto) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
 
             DbDto dbRet = null;
@@ -108,13 +115,13 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     throw new BizException("setWorkL010_018", dbRet.getErrMsg());
                 }
             }
-            return okOrThrow("setWorkL010_018", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setWorkM010_042(WorkDTO.HrFileSearchDTO dto) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
 
             DbDto dbRet = repo.setWorkM010_042(dto.year(), dto.mon(), dto.userSid(), dto.day(), dto.seq(),dto.imgType(),info.getUserLang(), Util.getGUID(),
@@ -129,27 +136,27 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
             List<ExcelDTO.HoldImgDTO> tmpFile = new ArrayList<>();
 
-            for(Map<String, DbTypeDTO> row: dbRet.getResult().get(0)){
-                ResponseDTO<byte[]> fileRet = fileClientService.fileRead(Util.getStrChk(row.get("FULL_PATH").getObj()));
+            for(Map<String, Object> row: dbRet.getResult().get(0)){
+                ResponseDTO<byte[]> fileRet = fileClientService.fileRead(Util.getStrChk(row.get("FULL_PATH")));
                 if(fileRet.getErrFlag().equals("Y")){
                     throw new BizException("setWorkM010_042", fileRet.getErrMsg());
                 }
                 ExcelDTO.HoldImgDTO tmpRow = new ExcelDTO.HoldImgDTO();
                 tmpRow.setData(fileRet.getData());
-                tmpRow.setMime(Util.getStrChk(row.get("MIME").getObj()));
-                tmpRow.setRemark(Util.getStrChk(row.get("REMARK").getObj()));
+                tmpRow.setMime(Util.getStrChk(row.get("MIME")));
+                tmpRow.setRemark(Util.getStrChk(row.get("REMARK")));
                 tmpFile.add(tmpRow);
             }
 
 
 
-            return okOrThrow("setWorkM010_042", ResponseDTO.<List<ExcelDTO.HoldImgDTO>>builder().errFlag("N").errMsg("조회완료").data(tmpFile).build());
+            return ResponseDTO.<List<ExcelDTO.HoldImgDTO>>builder().errFlag("N").errMsg("조회완료").data(tmpFile).build();
         });
     }
     @Override
     public ResponseDTO<?> setWorkM010_014(WorkDTO.SaveDTO dto) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
 
                     if (info.getSignData() == null || info.getSignData().length == 0) {
@@ -172,7 +179,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                         throw new BizException("setWorkM010_014", calCount.getErrMsg());
                     }
 
-                    int count = Util.getInteger(calCount.getResult().get(0).get(0).get("CAL_COUNT").getObj());
+                    int count = Util.getInteger(calCount.getResult().get(0).get(0).get("CAL_COUNT"));
 
                     for (WorkDTO.SaveUserDTO row : dto.userArray()) {
                         BigDecimal userSid = null;
@@ -193,7 +200,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                             throw new BizException("setWorkM010_014",row.userId()+" 없는 근무자 입니다.");
                         }
 
-                        userSid = Util.getDecimal(dbRet.getResult().get(0).get(0).get("USER_SID").getObj());
+                        userSid = Util.getDecimal(dbRet.getResult().get(0).get(0).get("USER_SID"));
 
                         for(int dayIdx = 0; dayIdx<row.dayArray().size();dayIdx++){
                             WorkDTO.SaveDayDTO row2 = row.dayArray().get(dayIdx);
@@ -262,8 +269,8 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                                     if (!terminal.isEmpty()) {
                                         if (!terminal.equals("A")) {
                                             boolean flag = false;
-                                            for (Map<String, DbTypeDTO> dbRow : hrtrm.getResult().get(0)) {
-                                                if (dbRow.get("CODE_CODE").getObj().toString().equals(terminal)) {
+                                            for (Map<String, Object> dbRow : hrtrm.getResult().get(0)) {
+                                                if (dbRow.get("CODE_CODE").toString().equals(terminal)) {
                                                     flag = true;
                                                 }
                                             }
@@ -293,7 +300,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                             throw new BizException("setWorkL010_012", dbRet.getErrMsg());
                         }
                     }
-                    return okOrThrow("setWorkM010_014", dbRet);
+                    return ResponseDTO.setSuc(dbRet);
 
                 }
         );
@@ -336,11 +343,15 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 "FROM TCM_CALENDAR_MASTER " +
                 "WHERE YYYYMM = '" + date + "' " +
                 "AND HOLIDAY_CODE IS NOT NULL";
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
             DbDto dbRet = repo.callSql(sql);
 
-            return okOrThrow("getHoliDay", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getHoliDay", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
 
 
@@ -348,7 +359,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     @Override
     public ResponseDTO<?> setWorkL010_013(String date,String teamCode,String terminalCode) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
 
         return execute(repo, () -> {
             if (info.getSignData() == null || info.getSignData().length == 0) {
@@ -361,14 +372,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             if (dbRet.getErrFlag().equals("Y")) {
                 throw new BizException("setWorkL010_013", dbRet.getErrMsg());
             }
-            return okOrThrow("setWorkL010_013", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
 
     }
     @Override
     public ResponseDTO<?> getWorkM010_003(String date,BigDecimal userSid,BigDecimal seq){
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             DbDto dbRet = null;
 
@@ -379,13 +390,13 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("getWorkM010_003", dbRet.getErrMsg());
             }
 
-           return okOrThrow("getWorkM010_003", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setWorkM010_018(WorkDTO.HrFileSaveDTO dto){
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             DbDto dbRet = null;
 
@@ -422,14 +433,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
 
 
-            return okOrThrow("setWorkM010_018", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setWorkM010_019(CapsTimeDTO.SearchDTO dto) {
 
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
 
         return execute(repo, () -> {
             DbDto dbRet = null;
@@ -524,8 +535,11 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     metaRet.get(0).getDir(), metaRet.get(0).getOriginName(), metaRet.get(0).getChangeName(), metaRet.get(0).getFullpath()
                     , fileSize, metaRet.get(0).getMime(), metaRet.get(0).getExt(), info.getUserLang(), Util.getGUID(),
                     info.getUserId(), info.getUserIpAddress(), info.getPgmId());
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("setWorkM010_019", dbRet.getErrMsg());
+            }
 
-            return okOrThrow("setWorkM010_019", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
 
 
@@ -533,7 +547,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     @Override
     public ResponseDTO<?> setWorkM010_021(WorkDTO.SchDeleteDTO dto) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
 
         return execute(repo, () -> {
             DbDto dbRet = null;
@@ -543,7 +557,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("setWorkM010_021", calCount.getErrMsg());
             }
 
-            int count = Util.getInteger(calCount.getResult().get(0).get(0).get("CAL_COUNT").getObj());
+            int count = Util.getInteger(calCount.getResult().get(0).get(0).get("CAL_COUNT"));
 
             String yyyy = dto.date().substring(0,4);
             String mon = dto.date().substring(4,6);
@@ -575,14 +589,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 }
             }
 
-            return okOrThrow("setWorkM010_021", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setWorkM010_039(List<CapsTimeDTO.SearchGroupDTO> dtos) {
 
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
 
         return execute(repo, () -> {
             DbDto dbRet = null;
@@ -601,7 +615,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     throw new BizException("setWorkM010_039", row.userId()+" 사번이 없습니다.");
                 }
 
-                BigDecimal userSid = Util.getDecimal(dbRet.getResult().get(0).get(0).get("USER_SID").getObj());
+                BigDecimal userSid = Util.getDecimal(dbRet.getResult().get(0).get(0).get("USER_SID"));
 
 
 
@@ -636,7 +650,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     throw new BizException("setWorkM010_039", row.userId()+"은 예정근무가 없습니다.");
                 }
 
-                String workTypeCode = Util.getStrChk(dbRet.getResult().get(0).get(0).get("WORK_TYPE_CODE").getObj());
+                String workTypeCode = Util.getStrChk(dbRet.getResult().get(0).get(0).get("WORK_TYPE_CODE"));
 
                 dbRet = repo.setWorkM010_019(yyyy, mon, day, userSid, BigDecimal.ZERO,workTypeCode,startSet.getData().orgTime(), endSet.getData().orgTime(), row.reqStartTime(), row.reqEndTime(),
                         row.addDay(), row.deductFlag(), row.remark(), info.getUserLang(), Util.getGUID(),
@@ -646,7 +660,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 }
 
             }
-            return okOrThrow("setWorkM010_039", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
 
 
@@ -654,7 +668,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     @Override
     public ResponseDTO<?> setWorkL010_017(String date,BigDecimal userSid,BigDecimal seq,String remark,String type) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
 
         return execute(repo, () -> {
             DbDto dbRet = null;
@@ -669,14 +683,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("setWorkL010_017", dbRet.getErrMsg());
             }
 
-            return okOrThrow("setWorkL010_017", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setWorkM010_038(CapsTimeDTO.SearchDTO dto) {
 
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
 
         return execute(repo, () -> {
             DbDto dbRet = null;
@@ -696,7 +710,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("setWorkM010_038", dbRet.getErrMsg());
             }
 
-            String userId = Util.getStrChk(dbRet.getResult().get(0).get(0).get("USER_ID").getObj());
+            String userId = Util.getStrChk(dbRet.getResult().get(0).get(0).get("USER_ID"));
 
             ResponseDTO<CapsTimeDTO.CapsRangeResult> startSet = capsServiceImpl.findDateToId(CapsGetType.START,userId,dto.reqStartDate(),dto.reqStartTime());
             if(startSet.getErrFlag().equals("Y")){
@@ -718,7 +732,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("setWorkM010_038", dbRet.getErrMsg());
             }
 
-            return okOrThrow("setWorkM010_038", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
 
 
@@ -726,17 +740,21 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     @Override
     public ResponseDTO<?> getWorkL010_007(String date,String monFlag) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
             DbDto dbRet = repo.getWorkL010_007(date, monFlag,info.getUserLang(), Util.getGUID(),
                     info.getUserId(), info.getUserIpAddress(), info.getPgmId());
-            return okOrThrow("getWorkL010_007", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getWorkL010_007", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> getWorkL010_006(String date, String deptCode, String terminalCode,String userName, String approveFlag) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
             String yyyy = "";
             String mon = "";
@@ -753,14 +771,18 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             }
             DbDto dbRet = repo.getWorkL010_006(yyyy, mon, day, deptCode,terminalCode, userName, approveFlag, info.getUserLang(), Util.getGUID(),
                     info.getUserId(), info.getUserIpAddress(), info.getPgmId());
-            return okOrThrow("getWorkL010_006", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getWorkL010_006", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
     }
 
     @Override
     public ResponseDTO<?> setWorkM010_022(List<CapsTimeDTO.DeleteDTO> dtos,String adminFlag) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
             DbDto dbRet = null;
             for (CapsTimeDTO.DeleteDTO row : dtos) {
@@ -771,13 +793,13 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     throw new BizException("setWorkM010_022", dbRet.getErrMsg());
                 }
             }
-            return okOrThrow("setWorkM010_022", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setWorkL010_014(List<CapsTimeDTO.DeleteDTO> dtos) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
             if (info.getSignData() == null || info.getSignData().length == 0) {
                 throw new BizException("setWorkL010_014", "도장을 등록하여 주세요.");
@@ -793,13 +815,13 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 }
                 repo.commit();
             }
-            return okOrThrow("setWorkL010_014", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setCapsReSave(List<CapsTimeDTO.DeleteDTO> dtos) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
 
 
         return execute(repo, () -> {
@@ -819,7 +841,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     throw new BizException("setCapsReSave", "잘못된 사용자가 있습니다.");
                 }
 
-                Map<String,DbTypeDTO> userDto = dbRet.getResult().get(0).get(0);
+                Map<String,Object> userDto = dbRet.getResult().get(0).get(0);
 
                 StringBuilder sql = new StringBuilder();
                 sql.append("SELECT L.REMARK  REMARK ");
@@ -849,18 +871,18 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 if(dbRet.getErrFlag().equals("Y")){
                     throw new BizException("setCapsReSave", dbRet.getErrMsg());
                 }
-                String userId = Util.getStrChk(userDto.get("USER_ID").getObj());
+                String userId = Util.getStrChk(userDto.get("USER_ID"));
                 if(dbRet.getResult().get(0).isEmpty()){
                     throw new BizException("setCapsReSave", userId+" 신청 최신사유가 없습니다.");
                 }
 
-                String remark = Util.getStrChk(dbRet.getResult().get(0).get(0).get("REMARK").getObj());
-                String createdId = Util.getStrChk(userDto.get("CREATED_USER_ID").getObj());
-                String startTime = Util.getStrChk(userDto.get("START_TIME").getObj());
-                String endTime = Util.getStrChk(userDto.get("END_TIME").getObj());
-                long addDay = Util.getInteger(userDto.get("VALUE1_NUMBER").getObj());
-                String deductFlag = Util.getStrChk(userDto.get("DEDUCT_FLAG").getObj());
-                String workTypeCode = Util.getStrChk(userDto.get("INS_CODE_CODE").getObj());
+                String remark = Util.getStrChk(dbRet.getResult().get(0).get(0).get("REMARK"));
+                String createdId = Util.getStrChk(userDto.get("CREATED_USER_ID"));
+                String startTime = Util.getStrChk(userDto.get("START_TIME"));
+                String endTime = Util.getStrChk(userDto.get("END_TIME"));
+                long addDay = Util.getInteger(userDto.get("VALUE1_NUMBER"));
+                String deductFlag = Util.getStrChk(userDto.get("DEDUCT_FLAG"));
+                String workTypeCode = Util.getStrChk(userDto.get("INS_CODE_CODE"));
 
                 ResponseDTO<CapsTimeDTO.CapsRangeResult> startSet = capsServiceImpl.findDateToId(CapsGetType.START,userId,row.date(),startTime);
                 if(startSet.getErrFlag().equals("Y")){
@@ -882,13 +904,13 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     throw new BizException("setCapsReSave", dbRet.getErrMsg());
                 }
             }
-            return okOrThrow("setCapsReSave", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setWorkL010_015(WorkDTO.ApproveDTO dto) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
             if (info.getSignData() == null || info.getSignData().length == 0) {
                 throw new BizException("setWorkL010_015", "도장을 등록하여 주세요.");
@@ -908,13 +930,13 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 repo.commit();
 
             }
-            return okOrThrow("setWorkL010_015", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setWorkM010_034(WorkDTO.HrReqSaveDTO dto) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
 
             DbDto dbRet = null;
@@ -928,14 +950,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
 
             }
-            return okOrThrow("setWorkM010_034", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
 
     @Override
     public ResponseDTO<?> setWorkM010_025(WorkDTO.WorkDefaultDTO dto) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
 
             DbDto dbRet = null;
@@ -944,14 +966,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             if (dbRet.getErrFlag().equals("Y")) {
                 throw new BizException("setWorkM010_025", dbRet.getErrMsg());
             }
-            return okOrThrow("setWorkM010_025", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
 
     @Override
     public ResponseDTO<?> setWorkM010_025_1(WorkDTO.NightApprDTO dto) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             ResponseDTO<?> ret = null;
             DbDto dbDto = null;
@@ -970,16 +992,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             }
 
 
-            ret = ResponseDTO.from(dbDto);
-
-            return ret;
+            return ResponseDTO.setSuc(dbDto);
         });
     }
 
     @Override
     public ResponseDTO<?> setWorkL010_016(WorkDTO.HrReqSaveDTO dto) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
 
             DbDto dbRet = null;
@@ -993,24 +1013,28 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
 
             }
-            return okOrThrow("setWorkL010_016", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setWorkM010_043(WorkDTO.HrCapsSaveDTO dto){
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
             DbDto dbRet = null;
             dbRet = repo.setWorkM010_043(dto.getYear(),dto.getMon(),dto.getUserSid(),dto.getDay(),dto.getSeq(),dto.getStartTime(),dto.getEndTime()
                     ,info.getUserLang(), Util.getGUID(),
                     info.getUserId(), info.getUserIpAddress(), info.getPgmId());
-            return okOrThrow("setWorkM010_043", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("setWorkM010_043", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setScheduleAutoJob(String dateStr){
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             DbDto dbRet = null;
 
@@ -1022,7 +1046,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("setScheduleAutoJob",dbRet.getErrMsg());
             }
 
-            List<Map<String,Object>> hrpat = ResponseDTO.from(dbRet).getData().get(0);
+            List<Map<String,Object>> hrpat = dbRet.getResult().get(0);
 
             sql = "SELECT CODE_CODE,VALUE2_CHAR, VALUE3_CHAR FROM TCM_CODE_MASTER WHERE CLASS_CODE = 'OPCOD' AND USABLE_FLAG = 'Y' AND NVL(VALUE1_CHAR,'N') = 'Y' " +
                     "AND ( (VALUE2_CHAR = '09' AND VALUE3_CHAR = '18') " +
@@ -1034,7 +1058,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("setScheduleAutoJob",dbRet.getErrMsg());
             }
 
-            List<Map<String,Object>> opcod = ResponseDTO.from(dbRet).getData().get(0);
+            List<Map<String,Object>> opcod = dbRet.getResult().get(0);
 
 
             DateTimeFormatter formatter2 = DateTimeFormatter.ofPattern("yyyyMMdd");
@@ -1051,7 +1075,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("setScheduleAutoJob",dbRet.getErrMsg());
             }
 
-            List<Map<String,Object>> cal = ResponseDTO.from(dbRet).getData().get(0);
+            List<Map<String,Object>> cal = dbRet.getResult().get(0);
 
             List<Map<String,String>> groupArray = new ArrayList<>();
 
@@ -1134,20 +1158,20 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                         throw new BizException("setScheduleAutoJob",dbRet.getErrMsg());
                     }
 
-                    List<Map<String,DbTypeDTO>> userTmp = dbRet.getResult().get(0);
+                    List<Map<String,Object>> userTmp = dbRet.getResult().get(0);
 
                     if(userTmp.isEmpty()){
                         continue;
                     }
 
-                    for(Map<String,DbTypeDTO> userRow : userTmp){
+                    for(Map<String,Object> userRow : userTmp){
 
 
 
-                        BigDecimal userSid = Util.getDecimal(userRow.get("USER_SID").getObj());
-                        String userId = Util.getStrChk(userRow.get("USER_ID").getObj());
-                        String teamCode = Util.getStrChk(userRow.get("TEAM_CODE").getObj());
-                        String terminalCode = Util.getStrChk(userRow.get("TERMINAL_CODE").getObj());
+                        BigDecimal userSid = Util.getDecimal(userRow.get("USER_SID"));
+                        String userId = Util.getStrChk(userRow.get("USER_ID"));
+                        String teamCode = Util.getStrChk(userRow.get("TEAM_CODE"));
+                        String terminalCode = Util.getStrChk(userRow.get("TERMINAL_CODE"));
 
                         if(day.equals("1")){
                             dbRet = repo.setWorkM010_021(yyyy,mon,"00",userSid,new BigDecimal("-1"),"Y","KOR",Util.getGUID(),"DAEMON","::","DAEMON");
@@ -1228,7 +1252,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     throw new BizException("setScheduleAutoJob",groupRow.get("TEAM_CODE")+" 팀의 팀장은 없습니다.");
                 }
 
-                String teamId = Util.getStrChk(dbRet.getResult().get(0).get(0).get("USER_ID").getObj());
+                String teamId = Util.getStrChk(dbRet.getResult().get(0).get(0).get("USER_ID"));
 
                 String yyyy = date.substring(0,4);
                 String mon = date.substring(4,6);
@@ -1238,12 +1262,12 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 }
             }
 
-            return okOrThrow("setScheduleAutoJob", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setSchAutoMatch(String dateStr){
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             DbDto dbRet = null;
 
@@ -1293,24 +1317,24 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("setSchAutoMatch","처리할 목록이 없습니다.");
             }
 
-            List<Map<String,DbTypeDTO>> dbTmp = dbRet.getResult().get(0);
+            List<Map<String,Object>> dbTmp = dbRet.getResult().get(0);
 
-            for(Map<String,DbTypeDTO> row: dbTmp){
-                String yyyy = Util.getStrChk(row.get("YEAR").getObj());
-                String mon = Util.getStrChk(row.get("MON").getObj());
-                String day = Util.getStrChk(row.get("DAY").getObj());
+            for(Map<String,Object> row: dbTmp){
+                String yyyy = Util.getStrChk(row.get("YEAR"));
+                String mon = Util.getStrChk(row.get("MON"));
+                String day = Util.getStrChk(row.get("DAY"));
                 String parsingDay = String.format("%02d", Util.getInteger(day));
-                BigDecimal userSid = Util.getDecimal(row.get("USER_SID").getObj());
-                String userId = Util.getStrChk(row.get("USER_ID").getObj());
-                BigDecimal seq = Util.getDecimal(row.get("SEQ").getObj());
-                String teamCode = Util.getStrChk(row.get("TEAM_CODE").getObj());
-                String terminalCode = Util.getStrChk(row.get("TERMINAL_CODE").getObj());
+                BigDecimal userSid = Util.getDecimal(row.get("USER_SID"));
+                String userId = Util.getStrChk(row.get("USER_ID"));
+                BigDecimal seq = Util.getDecimal(row.get("SEQ"));
+                String teamCode = Util.getStrChk(row.get("TEAM_CODE"));
+                String terminalCode = Util.getStrChk(row.get("TERMINAL_CODE"));
 
-                long addDay = Util.getInteger(row.get("ADD_DAY").getObj());
-                String holidayFlag = Util.getStrChk(row.get("HOLIDAY_FLAG").getObj());
+                long addDay = Util.getInteger(row.get("ADD_DAY"));
+                String holidayFlag = Util.getStrChk(row.get("HOLIDAY_FLAG"));
 
-                String startTime = Util.getStrChk(row.get("START_TIME").getObj());
-                String endTime = Util.getStrChk(row.get("END_TIME").getObj());
+                String startTime = Util.getStrChk(row.get("START_TIME"));
+                String endTime = Util.getStrChk(row.get("END_TIME"));
 
                 if((startTime.isEmpty()||endTime.isEmpty())&&!holidayFlag.equals("Y")){
                     continue;
@@ -1375,8 +1399,8 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                             saveStartTime = capsStart.getTime().substring(0,4);
                         }
                     }else{
-                        String bfEndTime = Util.getStrChk(dbRet.getResult().get(0).get(0).get("END_TIME").getObj());
-                        long bfAddDay = Util.getInteger(dbRet.getResult().get(0).get(0).get("ADD_DAY").getObj());
+                        String bfEndTime = Util.getStrChk(dbRet.getResult().get(0).get(0).get("END_TIME"));
+                        long bfAddDay = Util.getInteger(dbRet.getResult().get(0).get(0).get("ADD_DAY"));
 
                         if(bfEndTime.isEmpty()||bfEndTime.equals("XXXX")){
                             CapsTimeDTO.CapsUserTimeDTO capsStart = capsTime.getData().stream()
@@ -1432,7 +1456,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                                 saveEndTime = capsEnd.getTime().substring(0,4);
                             }
                         }else{
-                            String afStartTime = Util.getStrChk(dbRet.getResult().get(0).get(0).get("START_TIME").getObj());
+                            String afStartTime = Util.getStrChk(dbRet.getResult().get(0).get(0).get("START_TIME"));
                             if(afStartTime.isEmpty()||afStartTime.equals("XXXX")){
                                 CapsTimeDTO.CapsUserTimeDTO capsEnd = capsTime.getData().stream()
                                         .filter(item->(yyyy+mon+parsingDay).equals(item.getDate()))
@@ -1509,7 +1533,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                                 saveStartTime = capsStart.getTime().substring(0,4);
                             }
                         }else{
-                            String bfEndTime = Util.getStrChk(dbRet.getResult().get(0).get(0).get("END_TIME").getObj());
+                            String bfEndTime = Util.getStrChk(dbRet.getResult().get(0).get(0).get("END_TIME"));
 
                             if(bfEndTime.isEmpty()||bfEndTime.equals("XXXX")){
                                 capsStart = capsTime.getData().stream()
@@ -1584,7 +1608,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                                 saveEndTime = capsEnd.getTime().substring(0,4);
                             }
                         }else{
-                            String afStartTime = Util.getStrChk(dbRet.getResult().get(0).get(0).get("START_TIME").getObj());
+                            String afStartTime = Util.getStrChk(dbRet.getResult().get(0).get(0).get("START_TIME"));
 
                             if(afStartTime.isEmpty()||afStartTime.equals("XXXX")){
                                 capsEnd = capsTime.getData().stream()
@@ -1659,7 +1683,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     if(dbRet.getResult().get(0).isEmpty()){
                         throw new BizException("setSchAutoMatch",teamCode+" : "+ terminalCode+" 권한을 가진 팀장이 없습니다.");
                     }
-                    String approveId = Util.getStrChk(dbRet.getResult().get(0).get(0).get("USER_ID").getObj());
+                    String approveId = Util.getStrChk(dbRet.getResult().get(0).get(0).get("USER_ID"));
 
                     dbRet = repo.setWorkL010_015(yyyy,mon,day,userSid,seq,"KOR",Util.getGUID(),approveId,"DAEMON","DAEMON");
 
@@ -1670,12 +1694,12 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
             }
 
-            return okOrThrow("setSchAutoMatch", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> setAutoSchAppr(String dateStr,boolean flag){
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             DbDto dbRet = null;
             DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyyMMdd");
@@ -1762,7 +1786,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("setAutoSchAppr","처리할 프로세스 없음.");
             }
 
-            List<Map<String,DbTypeDTO>> dbArray = dbRet.getResult().get(0);
+            List<Map<String,Object>> dbArray = dbRet.getResult().get(0);
 
             sql = " SELECT\tTUM.USER_ID " +
                     " FROM \tTCM_INTRA_USER_RELATION\tIUR\n" +
@@ -1785,14 +1809,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
             Map<WorkDTO.AutoKey,String> approveMap = new HashMap<>();
 
-            for(Map<String,DbTypeDTO> row: dbArray){
-                String rowYyyy = Util.getStrChk(row.get("YEAR").getObj());
-                String rowMon = Util.getStrChk(row.get("MON").getObj());
-                String rowDay = Util.getStrChk(row.get("DAY").getObj());
-                String rowTerminalCode = Util.getStrChk(row.get("TERMINAL_CODE").getObj());
-                String rowTeamCode = Util.getStrChk(row.get("TEAM_CODE").getObj());
-                BigDecimal rowUserSid = Util.getDecimal(row.get("USER_SID").getObj());
-                BigDecimal rowSeq = Util.getDecimal(row.get("SEQ").getObj());
+            for(Map<String,Object> row: dbArray){
+                String rowYyyy = Util.getStrChk(row.get("YEAR"));
+                String rowMon = Util.getStrChk(row.get("MON"));
+                String rowDay = Util.getStrChk(row.get("DAY"));
+                String rowTerminalCode = Util.getStrChk(row.get("TERMINAL_CODE"));
+                String rowTeamCode = Util.getStrChk(row.get("TEAM_CODE"));
+                BigDecimal rowUserSid = Util.getDecimal(row.get("USER_SID"));
+                BigDecimal rowSeq = Util.getDecimal(row.get("SEQ"));
 
                 String approveId = approveMap.get(new WorkDTO.AutoKey(rowTeamCode,rowTerminalCode));
 
@@ -1808,7 +1832,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     if(dbRet.getResult().get(0).isEmpty()){
                         throw new BizException("setAutoSchAppr",rowTeamCode+" : "+ rowTerminalCode+" 권한을 가진 팀장이 없습니다.");
                     }
-                    approveId = Util.getStrChk(dbRet.getResult().get(0).get(0).get("USER_ID").getObj());
+                    approveId = Util.getStrChk(dbRet.getResult().get(0).get(0).get("USER_ID"));
                     approveMap.put(new WorkDTO.AutoKey(rowTeamCode,rowTerminalCode),approveId);
 
                 }
@@ -1820,12 +1844,12 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 }
             }
 
-            return okOrThrow("setAutoSchAppr", dbRet);
+            return ResponseDTO.setSuc(dbRet);
         });
     }
     @Override
     public ResponseDTO<?> getManual(String fileName){
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             ResponseDTO<byte[]> ret = fileClientService.fileRead("/IMG/MANUAL/"+fileName);
             if(ret.getErrFlag().equals("Y")){
@@ -1836,7 +1860,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     }
     @Override
     public ResponseDTO<?> getExTimeWork(){
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             ResponseDTO<byte[]> ret = fileClientService.fileRead("/IMG/TEMPLATE/TIME_EX_WORK_FORM.xlsx");
             if(ret.getErrFlag().equals("Y")){
@@ -1848,7 +1872,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     @Override
     public ResponseDTO<?> getExWorkSch(String teamCode,String terminalCode ,String date){
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             DbDto dbRet = null;
             String teamName = "";
@@ -1894,8 +1918,8 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             if(dbRet.getErrFlag().equals("Y")){
                 throw new BizException("getExWorkSch", dbRet.getErrMsg());
             }
-            headers = ResponseDTO.from(dbRet).getData().get(0);
-            holiday = Util.getStrChk(dbRet.getResult().get(0).stream().filter((v)->!v.get("HOLIDAY_CODE").getObj().equals("N")).count());
+            headers = dbRet.getResult().get(0);
+            holiday = Util.getStrChk(dbRet.getResult().get(0).stream().filter((v)->!v.get("HOLIDAY_CODE").equals("N")).count());
 
             dbRet = repo.getWorkL010_005(date, teamCode, terminalCode, info.getUserLang(), Util.getGUID(),
                     info.getUserId(), info.getUserIpAddress(), info.getPgmId());
@@ -2201,7 +2225,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     @Override
     public ResponseDTO<?> getWorkSch(String teamCode,String terminalCode,String toDate,String fromDate,String date,String type){
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             DbDto dbRet = null;
             ResponseDTO<byte[]> ret = fileClientService.fileRead("/IMG/TEMPLATE/WORK_SCH_FORM.xlsx");
@@ -2412,7 +2436,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     @Override
     public ResponseDTO<?> getWorkTime(String teamCode,String terminalCode,String toDate,String fromDate,String date,String userName) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         DateTimeFormatter inputFormat =
                 DateTimeFormatter.ofPattern("yyyyMMdd");
 
@@ -2862,7 +2886,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     @Override
     public ResponseDTO<?> getWorkDetail(String teamCode,String terminalCode,String toDate,String fromDate,String date){
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
 
         return execute(repo,()->{
             DbDto dbRet = null;
@@ -3357,7 +3381,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     @Override
     public ResponseDTO<?> getWorkL010_031(String yyyymm) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             ResponseDTO<?> ret = null;
             DbDto dbDto = null;
@@ -3368,16 +3392,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("getWorkL010_031",dbDto.getErrMsg());
             }
 
-            ret = ResponseDTO.from(dbDto);
-
-            return ret;
+            return ResponseDTO.setSuc(dbDto);
         });
     }
 
     @Override
     public  ResponseDTO<?> getWorkM010_004(String date,BigDecimal userSid,BigDecimal seq){
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             ResponseDTO<?> ret = null;
             DbDto dbDto = null;
@@ -3390,16 +3412,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("getWorkM010_004",dbDto.getErrMsg());
             }
 
-            ret = ResponseDTO.from(dbDto);
-
-            return ret;
+            return ResponseDTO.setSuc(dbDto);
         });
     }
 
     @Override
     public ResponseDTO<?> setWorkM010_014_1(WorkDTO.NightTransSaveDTO dto) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             ResponseDTO<?> ret = null;
             DbDto dbDto = null;
@@ -3458,16 +3478,18 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     , fileSize, metaRet.get(0).getMime(), metaRet.get(0).getExt(), info.getUserLang(), Util.getGUID(),
                     info.getUserId(), info.getUserIpAddress(), info.getPgmId());
 
-            ret = ResponseDTO.from(dbDto);
+            if(dbDto.getErrFlag().equals("Y")){
+                throw new BizException("setWorkM010_014_1", dbDto.getErrMsg());
+            }
 
-            return ret;
+            return ResponseDTO.setSuc(dbDto);
         });
     }
 
     @Override
     public ResponseDTO<?> getWorkL010_032(String date, String teamCode, String terminalCode, String userName, String approveFlag) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             ResponseDTO<?> ret = null;
             DbDto dbDto = null;
@@ -3480,16 +3502,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("getWorkL010_032",dbDto.getErrMsg());
             }
 
-            ret = ResponseDTO.from(dbDto);
-
-            return ret;
+            return ResponseDTO.setSuc(dbDto);
         });
     }
 
     @Override
     public ResponseDTO<?> setWorkL010_019(WorkDTO.NightApprDTO dto) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             ResponseDTO<?> ret = null;
             DbDto dbDto = null;
@@ -3508,16 +3528,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             }
 
 
-            ret = ResponseDTO.from(dbDto);
-
-            return ret;
+            return ResponseDTO.setSuc(dbDto);
         });
     }
 
     @Override
     public ResponseDTO<?> getNightWorkIns(String date) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             DbDto dbDto = null;
             Row row = null;
@@ -3551,7 +3569,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             }
 
             Map<BigDecimal,List<Map<String,Object>>> dbRet = convNightData(dbDto);
-            List<Map<String,DbTypeDTO>> dbRet2 = dbDto.getResult().get(1);
+            List<Map<String,Object>> dbRet2 = dbDto.getResult().get(1);
 
             if(dbRet.isEmpty()||dbRet2.isEmpty()){
                 throw new BizException("getNightWorkIns", "심야교통비 출력할 목록이 없습니다.");
@@ -3571,7 +3589,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 Files.createDirectories(tempDir);
 
                 for(int i = 0;i<dbRet2.size();i++){
-                    Map<String,DbTypeDTO> dbRow2 = dbRet2.get(i);
+                    Map<String,Object> dbRow2 = dbRet2.get(i);
 
                     try(XSSFWorkbook srcWorkbook = new XSSFWorkbook(new ByteArrayInputStream(ret.getData()));
                         ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
@@ -3581,11 +3599,11 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                             throw new BizException("getNightWorkIns", "Templete SHEET 기본 시트없음");
                         }
 
-                        BigDecimal tmpUserSid = Util.getDecimal(dbRow2.get("USER_SID").getObj());
-                        String tmpApproveName = Util.getStrChk(dbRow2.get("USER_NAME").getObj());
-                        byte[] approveSign = (byte[]) dbRow2.get("DATA").getObj();
-                        String tmpSignPath = Util.getStrChk(dbRow2.get("FULL_PATH").getObj());
-                        String createdTime = Util.getStrChk(dbRow2.get("CREATED_TIME").getObj());
+                        BigDecimal tmpUserSid = Util.getDecimal(dbRow2.get("USER_SID"));
+                        String tmpApproveName = Util.getStrChk(dbRow2.get("USER_NAME"));
+                        byte[] approveSign = (byte[]) dbRow2.get("DATA");
+                        String tmpSignPath = Util.getStrChk(dbRow2.get("FULL_PATH"));
+                        String createdTime = Util.getStrChk(dbRow2.get("CREATED_TIME"));
 
                         LocalDate createdTime2 = LocalDate.parse(createdTime, formatter);
                         createdTime = formatter2.format(createdTime2);
@@ -3925,7 +3943,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     @Override
     public ResponseDTO<?> getNightDetail(String date) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             DbDto dbDto = null;
             Row row = null;
@@ -3969,7 +3987,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("getNightDetail", "출력할 자료가 없습니다.");
             }
 
-            List<Map<String,DbTypeDTO>> detailList = dbDto.getResult().get(0);
+            List<Map<String,Object>> detailList = dbDto.getResult().get(0);
 
             int calLength = dbDto.getResult().get(2).size();
 
@@ -4155,8 +4173,8 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                             }
                         }
                         BigDecimal detailSumAmount = BigDecimal.ZERO;
-                        List<Map<String,DbTypeDTO>> filterDetail = detailList.stream()
-                                .filter(v-> dtoRow.getUserSid().compareTo(Util.getDecimal(v.get("USER_SID").getObj()))==0)
+                        List<Map<String,Object>> filterDetail = detailList.stream()
+                                .filter(v-> dtoRow.getUserSid().compareTo(Util.getDecimal(v.get("USER_SID")))==0)
                                 .toList();
                         if(filterDetail.isEmpty()){
                             continue;
@@ -4173,13 +4191,13 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                         BigDecimal beforeAmount = BigDecimal.ZERO;
                         int rowCount = 0;
                         boolean holidayFlag = false;
-                        for(Map<String,DbTypeDTO> detailRow:filterDetail){
+                        for(Map<String,Object> detailRow:filterDetail){
                             rowCount++;
-                            int day = Util.getInteger(detailRow.get("DAY").getObj());
-                            if(Util.getStrChk(detailRow.get("HOLIDAY_FLAG").getObj()).equals("Y")){
+                            int day = Util.getInteger(detailRow.get("DAY"));
+                            if(Util.getStrChk(detailRow.get("HOLIDAY_FLAG")).equals("Y")){
                                 holidayFlag = true;
                             }
-                            BigDecimal detaillAmount = Util.getDecimal(detailRow.get("AMOUNT").getObj());
+                            BigDecimal detaillAmount = Util.getDecimal(detailRow.get("AMOUNT"));
                             detailSumAmount = detailSumAmount.add(detaillAmount);
                             totalSumAmount = totalSumAmount.add(detaillAmount);
                             if(beforeAmount.compareTo(detaillAmount)!=0&&beforeAmount.compareTo(BigDecimal.ZERO)!=0){
@@ -4265,23 +4283,23 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
                         filterDetail = filterDetail.stream()
                                 .sorted(Comparator.comparingInt(
-                                        v -> Util.getInteger(v.get("DAY").getObj())
+                                        v -> Util.getInteger(v.get("DAY"))
                                 ))
                                 .toList();
                         int bodyRowSeq = bodyRowIdx;
                         BigDecimal bodyRowAmount = BigDecimal.ZERO;
-                        for(Map<String,DbTypeDTO> detailRow:filterDetail){
-                            String userName = Util.getStrChk(detailRow.get("USER_NAME").getObj());
-                            String bodyDate = Util.getStrChk(detailRow.get("KOR_DATE").getObj());
-                            String reqStart = Util.getStrChk(detailRow.get("DETAIL_START_TIME").getObj());
-                            String reqEnd = Util.getStrChk(detailRow.get("DETAIL_END_TIME").getObj());
-                            String capsStart = Util.getStrChk(detailRow.get("CAPS_START_TIME").getObj());
-                            String capsEnd = Util.getStrChk(detailRow.get("CAPS_END_TIME").getObj());
-                            BigDecimal bodyAmount = Util.getDecimal(detailRow.get("AMOUNT").getObj());
+                        for(Map<String,Object> detailRow:filterDetail){
+                            String userName = Util.getStrChk(detailRow.get("USER_NAME"));
+                            String bodyDate = Util.getStrChk(detailRow.get("KOR_DATE"));
+                            String reqStart = Util.getStrChk(detailRow.get("DETAIL_START_TIME"));
+                            String reqEnd = Util.getStrChk(detailRow.get("DETAIL_END_TIME"));
+                            String capsStart = Util.getStrChk(detailRow.get("CAPS_START_TIME"));
+                            String capsEnd = Util.getStrChk(detailRow.get("CAPS_END_TIME"));
+                            BigDecimal bodyAmount = Util.getDecimal(detailRow.get("AMOUNT"));
                             bodyRowAmount = bodyRowAmount.add(bodyAmount);
                             bodySumAmount   =   bodySumAmount.add(bodyAmount);
 
-                            String bodyHolidayFlag = Util.getStrChk(detailRow.get("HOLIDAY_FLAG").getObj());
+                            String bodyHolidayFlag = Util.getStrChk(detailRow.get("HOLIDAY_FLAG"));
 
                             row = copySheet2.getRow(bodyRowSeq);
 
@@ -4406,7 +4424,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     @Override
     public ResponseDTO<?> getWorkL010_033(String monFlag, String startDate, String endDate, String teamCode, String terminalCode, String userName, String filter) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             ResponseDTO<?> ret = null;
 
@@ -4417,16 +4435,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("getWorkL010_033",dbRet.getErrMsg());
             }
 
-            ret = ResponseDTO.from(dbRet);
-
-            return ret;
+            return ResponseDTO.setSuc(dbRet);
         });
     }
 
     @Override
     public ResponseDTO<?> setWorkM010_017(WorkDTO.ApprDTO dto) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             ResponseDTO<?> ret = null;
             DbDto dbDto = null;
@@ -4444,16 +4460,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             }
 
 
-            ret = ResponseDTO.from(dbDto);
-
-            return ret;
+            return ResponseDTO.setSuc(dbDto);
         });
     }
 
     @Override
     public ResponseDTO<?> setWorkM010_026(WorkDTO.ApprDTO dto) {
         ClsUserInfo info = UserContext.get();
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             ResponseDTO<?> ret = null;
             DbDto dbDto = null;
@@ -4471,14 +4485,12 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             }
 
 
-            ret = ResponseDTO.from(dbDto);
-
-            return ret;
+            return ResponseDTO.setSuc(dbDto);
         });
     }
 
     public ResponseDTO<?> getOrgExcel() {
-        WorkRepo repo = workRepoProvider.getObject();
+        WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
             ResponseDTO<byte[]> ret = fileClientService.fileRead("/IMG/TEMPLATE/ORG_TEMPLATE.xlsx");
             if ("Y".equals(ret.getErrFlag())) {
@@ -4503,15 +4515,15 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     }
 
     private final class OrgData {
-        final List<Map<String, DbTypeDTO>> orgTotal;
-        final List<Map<String, DbTypeDTO>> deptTotal;
+        final List<Map<String, Object>> orgTotal;
+        final List<Map<String, Object>> deptTotal;
         final List<Map<String,Object>> req;
-        final List<Map<String, DbTypeDTO>> departments;
-        final List<Map<String, DbTypeDTO>> teams;
-        final Map<String, List<Map<String, DbTypeDTO>>> normalTeams = new HashMap<>();
-        final List<Map<String, DbTypeDTO>> rowTeams = new ArrayList<>();
-        final Map<String, List<Map<String, DbTypeDTO>>> users = new HashMap<>();
-        final Map<BigDecimal, Map<String, DbTypeDTO>> representatives = new HashMap<>();
+        final List<Map<String, Object>> departments;
+        final List<Map<String, Object>> teams;
+        final Map<String, List<Map<String, Object>>> normalTeams = new HashMap<>();
+        final List<Map<String, Object>> rowTeams = new ArrayList<>();
+        final Map<String, List<Map<String, Object>>> users = new HashMap<>();
+        final Map<BigDecimal, Map<String, Object>> representatives = new HashMap<>();
         final Map<String, byte[]> images = new HashMap<>();
 
         OrgData(WorkRepo repo) {
@@ -4560,21 +4572,21 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 .filter(v->!Util.getStrChk(v.get("VALUE1_CHAR")).isEmpty()).toList();
     }
 
-    private List<Map<String, DbTypeDTO>> orgRows(DbDto dto) {
+    private List<Map<String, Object>> orgRows(DbDto dto) {
         if ("Y".equals(dto.getErrFlag())) throw new BizException("getOrg", dto.getErrMsg());
         return dto.getResult().get(0);
     }
-    private Object orgValue(Map<String, DbTypeDTO> row, String key) {
-        DbTypeDTO v = row.get(key);
-        return v == null ? null : v.getObj();
+    private Object orgValue(Map<String, Object> row, String key) {
+        Object v = row.get(key);
+        return v == null ? null : v;
     }
-    private String orgStr(Map<String, DbTypeDTO> row, String key) {
+    private String orgStr(Map<String, Object> row, String key) {
         return Util.getStrChk(orgValue(row, key));
     }
-    private int orgInt(Map<String, DbTypeDTO> row, String key) {
+    private int orgInt(Map<String, Object> row, String key) {
         return Util.getInteger(orgValue(row, key));
     }
-    private BigDecimal orgDecimal(Map<String, DbTypeDTO> row, String key) {
+    private BigDecimal orgDecimal(Map<String, Object> row, String key) {
         Object v = orgValue(row, key);
         return v == null ? BigDecimal.ZERO : Util.getDecimal(v);
     }
@@ -4600,10 +4612,10 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         LinkedHashMap<String,LinkedHashMap<String,Integer>> orgMap = new LinkedHashMap<>();
         LinkedHashMap<String,LinkedHashMap<String,Integer>> dptMap = new LinkedHashMap<>();
 
-        for(Map<String,DbTypeDTO> row : data.deptTotal){
-            String terminal = Util.getStrChk(row.get("CODE_CODE").getObj());
-            String name = Util.getStrChk(row.get("CODE_NAME").getObj());
-            int cnt = Util.getInteger(row.get("CNT").getObj());
+        for(Map<String,Object> row : data.deptTotal){
+            String terminal = Util.getStrChk(row.get("CODE_CODE"));
+            String name = Util.getStrChk(row.get("CODE_NAME"));
+            int cnt = Util.getInteger(row.get("CNT"));
 
             dptMap.computeIfAbsent(terminal, k -> new LinkedHashMap<>())
                     .merge(name, cnt, Integer::sum);
@@ -4611,10 +4623,10 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
         ret.add(dptMap);
 
-        for(Map<String,DbTypeDTO> row : data.orgTotal){
-            String terminal = Util.getStrChk(row.get("CODE_CODE").getObj());
-            String name = Util.getStrChk(row.get("CODE_NAME").getObj());
-            int cnt = Util.getInteger(row.get("CNT").getObj());
+        for(Map<String,Object> row : data.orgTotal){
+            String terminal = Util.getStrChk(row.get("CODE_CODE"));
+            String name = Util.getStrChk(row.get("CODE_NAME"));
+            int cnt = Util.getInteger(row.get("CNT"));
 
             orgMap.computeIfAbsent(terminal, k -> new LinkedHashMap<>())
                     .merge(name, cnt, Integer::sum);
@@ -4669,7 +4681,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         return result;
     }
 
-    private ExcelDTO.OrgDTO buildOrg(OrgData data, Map<String, DbTypeDTO> row,
+    private ExcelDTO.OrgDTO buildOrg(OrgData data, Map<String, Object> row,
                                      boolean rowFlag, Set<String> ancestors, boolean searchChildren) {
         String code = orgStr(row,"CODE_CODE");
         if (!ancestors.add(code)) throw new BizException("getOrg", "조직 순환 참조: " + code);
@@ -4714,7 +4726,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         }
     }
 
-    private ExcelDTO.OrgUserDTO orgUser(OrgData data, Map<String, DbTypeDTO> row, boolean fallback) {
+    private ExcelDTO.OrgUserDTO orgUser(OrgData data, Map<String, Object> row, boolean fallback) {
         ExcelDTO.OrgUserDTO user = new ExcelDTO.OrgUserDTO();
         user.setOrgName(orgStr(row,"ORG_NAME"));
         user.setPhone(orgStr(row,"PHONE"));
@@ -5531,7 +5543,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     }
 
 
-    private Map<String, List<ExcelDTO.NightDetailHeaderDTO>> convHeaderGroup(List<Map<String, Object>> dto, List<Map<String,DbTypeDTO>> dbDto){
+    private Map<String, List<ExcelDTO.NightDetailHeaderDTO>> convHeaderGroup(List<Map<String, Object>> dto, List<Map<String,Object>> dbDto){
         return execute(()->{
             Map<String, List<ExcelDTO.NightDetailHeaderDTO>> retArray = new LinkedHashMap<>();
             List<Map<String,List<String>>>  ret =   new ArrayList<>();
@@ -5581,10 +5593,10 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
                                 .filter(v -> {
                                     BigDecimal userSid =
-                                            Util.getDecimal(v.get("USER_SID").getObj());
+                                            Util.getDecimal(v.get("USER_SID"));
 
                                     String teamCode =
-                                            Util.getStrChk(v.get("TEAM_CODE").getObj());
+                                            Util.getStrChk(v.get("TEAM_CODE"));
 
                                     // 코드가 일치하고 아직 추가하지 않은 사용자
                                     return !teamCode.isEmpty()
@@ -5595,27 +5607,27 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                                 .map(v -> {
                                     ExcelDTO.NightDetailHeaderDTO headerDto =
                                             new ExcelDTO.NightDetailHeaderDTO();
-                                    headerDto.setUserSid(Util.getDecimal(v.get("USER_SID").getObj()));
+                                    headerDto.setUserSid(Util.getDecimal(v.get("USER_SID")));
 
                                     headerDto.setUserName(
-                                            Util.getStrChk(v.get("USER_NAME").getObj())
+                                            Util.getStrChk(v.get("USER_NAME"))
                                     );
 
                                     headerDto.setRegion(
-                                            Util.getStrChk(v.get("HRCOS_NAME").getObj())
+                                            Util.getStrChk(v.get("HRCOS_NAME"))
                                     );
 
                                     headerDto.setAmount(
-                                            Util.getStrChk(v.get("SUM_AMOUNT").getObj())
+                                            Util.getStrChk(v.get("SUM_AMOUNT"))
                                     );
                                     headerDto.setTerminalCode(
-                                            Util.getStrChk(v.get("TERMINAL_CODE").getObj())
+                                            Util.getStrChk(v.get("TERMINAL_CODE"))
                                     );
                                     headerDto.setCount(
-                                            Util.getInteger(v.get("AMOUNT_COUNT").getObj())
+                                            Util.getInteger(v.get("AMOUNT_COUNT"))
                                     );
                                     headerDto.setTotalCount(
-                                            Util.getInteger(v.get("TOTAL_COUNT").getObj())
+                                            Util.getInteger(v.get("TOTAL_COUNT"))
                                     );
 
                                     return headerDto;
@@ -5630,42 +5642,42 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 }
             }
 
-            List<Map<String,DbTypeDTO>> others = dbDto.stream()
+            List<Map<String,Object>> others = dbDto.stream()
                     .filter(v -> {
                         BigDecimal userSid =
-                                Util.getDecimal(v.get("USER_SID").getObj());
+                                Util.getDecimal(v.get("USER_SID"));
 
                         return !assignedUsers.contains(userSid);
                     })
                     .toList();
 
-            for(Map<String,DbTypeDTO> row : others){
-                String teamName = Util.getStrChk(row.get("TEAM_NAME").getObj());
+            for(Map<String,Object> row : others){
+                String teamName = Util.getStrChk(row.get("TEAM_NAME"));
 
                 ExcelDTO.NightDetailHeaderDTO headerDto =
                         new ExcelDTO.NightDetailHeaderDTO();
-                headerDto.setUserSid(Util.getDecimal(row.get("USER_SID").getObj()));
+                headerDto.setUserSid(Util.getDecimal(row.get("USER_SID")));
 
                 headerDto.setUserName(
-                        Util.getStrChk(row.get("USER_NAME").getObj())
+                        Util.getStrChk(row.get("USER_NAME"))
                 );
 
                 headerDto.setRegion(
-                        Util.getStrChk(row.get("HRCOS_NAME").getObj())
+                        Util.getStrChk(row.get("HRCOS_NAME"))
                 );
 
                 headerDto.setAmount(
-                        Util.getStrChk(row.get("SUM_AMOUNT").getObj())
+                        Util.getStrChk(row.get("SUM_AMOUNT"))
                 );
 
                 headerDto.setTerminalCode(
-                        Util.getStrChk(row.get("TERMINAL_CODE").getObj())
+                        Util.getStrChk(row.get("TERMINAL_CODE"))
                 );
                 headerDto.setCount(
-                        Util.getInteger(row.get("AMOUNT_COUNT").getObj())
+                        Util.getInteger(row.get("AMOUNT_COUNT"))
                 );
                 headerDto.setTotalCount(
-                        Util.getInteger(row.get("TOTAL_COUNT").getObj())
+                        Util.getInteger(row.get("TOTAL_COUNT"))
                 );
 
                 retArray.computeIfAbsent(
@@ -5716,22 +5728,22 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         return headerStyle;
     }
 
-    private List<ExcelDTO.CoverDTO> convDetailCoverData(String date,List<Map<String,DbTypeDTO>> dbDto,List<Map<String,Object>> hrdptDto,List<Map<String,Object>> hrdocDto){
+    private List<ExcelDTO.CoverDTO> convDetailCoverData(String date,List<Map<String,Object>> dbDto,List<Map<String,Object>> hrdptDto,List<Map<String,Object>> hrdocDto){
 
         return execute(()->{
             List<ExcelDTO.CoverDTO> ret = new ArrayList<>();
-            for(Map<String,DbTypeDTO> row : dbDto){
-                String teamName = Util.getStrChk(row.get("TEAM_NAME").getObj());
+            for(Map<String,Object> row : dbDto){
+                String teamName = Util.getStrChk(row.get("TEAM_NAME"));
 
                 Map<String,Object> findHrdoc = hrdocDto.stream()
-                        .filter(v->Util.getStrChk(v.get("CODE_CODE")).startsWith(Util.getStrChk(row.get("TEAM_CODE").getObj()))
+                        .filter(v->Util.getStrChk(v.get("CODE_CODE")).startsWith(Util.getStrChk(row.get("TEAM_CODE")))
                                 &&Util.getStrChk(v.get("VALUE1_CHAR")).equals("COV3"))
                         .findFirst().orElse(null);
                 if(findHrdoc==null){
                     throw new BizException("convDetailCoverData", teamName+"표지 그룹셋팅이 없습니다.");
                 }
                 Map<String,Object> findHrdoc2 = hrdocDto.stream()
-                        .filter(v->Util.getStrChk(v.get("CODE_CODE")).startsWith(Util.getStrChk(row.get("TEAM_CODE").getObj()))
+                        .filter(v->Util.getStrChk(v.get("CODE_CODE")).startsWith(Util.getStrChk(row.get("TEAM_CODE")))
                                 &&Util.getStrChk(v.get("VALUE1_CHAR")).equals("COV1"))
                         .findFirst().orElse(null);
                 if(findHrdoc2==null){
@@ -5783,14 +5795,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     findCover.getRowList().add(findRowCover);
                 }
 
-                if(date.equals(Util.getStrChk(row.get("YYYYMM").getObj()))){
-                    findRowCover.setNowAddHour(findRowCover.getNowAddHour()+Util.getDouble(row.get("SUM_ADD_HOUR").getObj()));
-                    findRowCover.setNowNightHour(findRowCover.getNowNightHour()+Util.getDouble(row.get("SUM_NIGHT_HOUR").getObj()));
-                    findRowCover.setNowHoliHour(findRowCover.getNowHoliHour()+Util.getDouble(row.get("SUM_HOLIDAY_HOUR").getObj()));
+                if(date.equals(Util.getStrChk(row.get("YYYYMM")))){
+                    findRowCover.setNowAddHour(findRowCover.getNowAddHour()+Util.getDouble(row.get("SUM_ADD_HOUR")));
+                    findRowCover.setNowNightHour(findRowCover.getNowNightHour()+Util.getDouble(row.get("SUM_NIGHT_HOUR")));
+                    findRowCover.setNowHoliHour(findRowCover.getNowHoliHour()+Util.getDouble(row.get("SUM_HOLIDAY_HOUR")));
                 }else{
-                    findRowCover.setBeforeAddHour(findRowCover.getBeforeAddHour()+Util.getDouble(row.get("SUM_ADD_HOUR").getObj()));
-                    findRowCover.setBeforeNightHour(findRowCover.getBeforeNightHour()+Util.getDouble(row.get("SUM_NIGHT_HOUR").getObj()));
-                    findRowCover.setBeforeHoliHour(findRowCover.getBeforeHoliHour()+Util.getDouble(row.get("SUM_HOLIDAY_HOUR").getObj()));
+                    findRowCover.setBeforeAddHour(findRowCover.getBeforeAddHour()+Util.getDouble(row.get("SUM_ADD_HOUR")));
+                    findRowCover.setBeforeNightHour(findRowCover.getBeforeNightHour()+Util.getDouble(row.get("SUM_NIGHT_HOUR")));
+                    findRowCover.setBeforeHoliHour(findRowCover.getBeforeHoliHour()+Util.getDouble(row.get("SUM_HOLIDAY_HOUR")));
                 }
 
 
@@ -5806,11 +5818,11 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     private ExcelDTO.SchDTO convExSchData(DbDto dto,String date,String terminalCode,String teamCode,String teamName,String holiDay){
         return execute(()->{
             ExcelDTO.SchDTO ret = new ExcelDTO.SchDTO();
-            List<Map<String, DbTypeDTO>> tmpTable = dto.getResult().get(0);
+            List<Map<String, Object>> tmpTable = dto.getResult().get(0);
             if(tmpTable.isEmpty()){
                 throw new BizException("convExSchData", "데이터가 없습니다.");
             }
-            List<Map<String, DbTypeDTO>> tmpTable2 = dto.getResult().get(1);
+            List<Map<String, Object>> tmpTable2 = dto.getResult().get(1);
 
             ret.setYyyy(date.substring(0,4));
             ret.setMon(date.substring(4,6));
@@ -5820,25 +5832,25 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             ret.setHoliDay(holiDay);
             ret.setRows(new ArrayList<>());
 
-            for(Map<String,DbTypeDTO> row : tmpTable){
+            for(Map<String,Object> row : tmpTable){
                 ExcelDTO.SchRowDTO rowTmp = new ExcelDTO.SchRowDTO();
-                rowTmp.setUserSid(Util.getStrChk(row.get("USER_SID").getObj()));
-                rowTmp.setUserName(Util.getStrChk(row.get("USER_NAME").getObj()));
-                rowTmp.setUserId(Util.getStrChk(row.get("USER_ID").getObj()));
-                rowTmp.setUseAnn(Util.getStrChk(row.get("ANN_DAY").getObj()));
-                rowTmp.setUseHoliDay(Util.getStrChk(row.get("HOLIDAY_USE").getObj()));
+                rowTmp.setUserSid(Util.getStrChk(row.get("USER_SID")));
+                rowTmp.setUserName(Util.getStrChk(row.get("USER_NAME")));
+                rowTmp.setUserId(Util.getStrChk(row.get("USER_ID")));
+                rowTmp.setUseAnn(Util.getStrChk(row.get("ANN_DAY")));
+                rowTmp.setUseHoliDay(Util.getStrChk(row.get("HOLIDAY_USE")));
                 rowTmp.setCells(new ArrayList<>());
                 ret.getRows().add(rowTmp);
             }
 
-            for(Map<String,DbTypeDTO> row : tmpTable2){
+            for(Map<String,Object> row : tmpTable2){
                 ExcelDTO.SchCellDTO rowTmp = new ExcelDTO.SchCellDTO();
-                rowTmp.setDay(Util.getStrChk(row.get("DAY").getObj()));
-                rowTmp.setWorkTypeCode(Util.getStrChk(row.get("WORK_TYPE_CODE").getObj()));
-                rowTmp.setSeq(Util.getStrChk(row.get("SEQ").getObj()));
-                rowTmp.setAddWorkHour(Util.getStrChk(row.get("ADD_WORK_HOUR").getObj()));
-                rowTmp.setTmpTerminalCode(Util.getStrChk(row.get("WORK_TERMINAL_CODE").getObj()));
-                ExcelDTO.SchRowDTO filterTmp = ret.getRows().stream().filter((v)->v.getUserSid().equals(Util.getStrChk(row.get("USER_SID").getObj())))
+                rowTmp.setDay(Util.getStrChk(row.get("DAY")));
+                rowTmp.setWorkTypeCode(Util.getStrChk(row.get("WORK_TYPE_CODE")));
+                rowTmp.setSeq(Util.getStrChk(row.get("SEQ")));
+                rowTmp.setAddWorkHour(Util.getStrChk(row.get("ADD_WORK_HOUR")));
+                rowTmp.setTmpTerminalCode(Util.getStrChk(row.get("WORK_TERMINAL_CODE")));
+                ExcelDTO.SchRowDTO filterTmp = ret.getRows().stream().filter((v)->v.getUserSid().equals(Util.getStrChk(row.get("USER_SID"))))
                         .findFirst().orElse(null);
                 if(filterTmp != null){
                     filterTmp.getCells().add(rowTmp);
@@ -5851,60 +5863,60 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     private List<ExcelDTO.DetailDTO> convDetailData(DbDto dto){
         return execute(()->{
             List<ExcelDTO.DetailDTO> ret = new ArrayList<>();
-            List<Map<String, DbTypeDTO>> tmpTable = dto.getResult().get(0);
+            List<Map<String, Object>> tmpTable = dto.getResult().get(0);
             if(tmpTable.isEmpty()){
                 throw new BizException("convDetailData", "데이터가 없습니다.");
             }
 
-            for(Map<String,DbTypeDTO> row: tmpTable){
+            for(Map<String,Object> row: tmpTable){
                 ExcelDTO.DetailDTO filterDto = ret.stream().filter((v)->
-                            v.getYyyy().equals(Util.getStrChk(row.get("YEAR").getObj()))
-                        &&  v.getMon().equals(Util.getStrChk(row.get("MON").getObj()))
-                        &&  v.getTeamCode().equals(Util.getStrChk(row.get("TEAM_CODE").getObj()))
-                        &&  v.getTerminalCode().equals(Util.getStrChk(row.get("TERMINAL_CODE").getObj()))
+                            v.getYyyy().equals(Util.getStrChk(row.get("YEAR")))
+                        &&  v.getMon().equals(Util.getStrChk(row.get("MON")))
+                        &&  v.getTeamCode().equals(Util.getStrChk(row.get("TEAM_CODE")))
+                        &&  v.getTerminalCode().equals(Util.getStrChk(row.get("TERMINAL_CODE")))
                         ).findFirst().orElse(null);
                 if(filterDto ==null){
                     filterDto = new ExcelDTO.DetailDTO();
-                    filterDto.setYyyy(Util.getStrChk(row.get("YEAR").getObj()));
-                    filterDto.setMon(Util.getStrChk(row.get("MON").getObj()));
-                    filterDto.setTeamCode(Util.getStrChk(row.get("TEAM_CODE").getObj()));
-                    filterDto.setTeamName(Util.getStrChk(row.get("TEAM_NAME").getObj()));
-                    filterDto.setTerminalCode(Util.getStrChk(row.get("TERMINAL_CODE").getObj()));
+                    filterDto.setYyyy(Util.getStrChk(row.get("YEAR")));
+                    filterDto.setMon(Util.getStrChk(row.get("MON")));
+                    filterDto.setTeamCode(Util.getStrChk(row.get("TEAM_CODE")));
+                    filterDto.setTeamName(Util.getStrChk(row.get("TEAM_NAME")));
+                    filterDto.setTerminalCode(Util.getStrChk(row.get("TERMINAL_CODE")));
                     filterDto.setRowList(new ArrayList<>());
                     ret.add(filterDto);
                 }
 
                 ExcelDTO.DetailRowDTO filterRowDto = filterDto.getRowList().stream().filter((v)->
-                        v.getUserSid().equals(Util.getStrChk(row.get("USER_SID").getObj()))
+                        v.getUserSid().equals(Util.getStrChk(row.get("USER_SID")))
                 ).findFirst().orElse(null);
 
                 if(filterRowDto == null){
                     filterRowDto  = new ExcelDTO.DetailRowDTO();
-                    filterRowDto.setUserSid(Util.getStrChk(row.get("USER_SID").getObj()));
-                    filterRowDto.setUserName(Util.getStrChk(row.get("USER_NAME").getObj()));
+                    filterRowDto.setUserSid(Util.getStrChk(row.get("USER_SID")));
+                    filterRowDto.setUserName(Util.getStrChk(row.get("USER_NAME")));
                     filterRowDto.setCellList(new ArrayList<>());
                     filterDto.getRowList().add(filterRowDto);
                 }
 
                 ExcelDTO.DetailCellDTO filterCellDto = filterRowDto.getCellList().stream().filter((v)->
-                        v.getSeq().equals(Util.getStrChk(row.get("SEQ").getObj()))
-                        && v.getDay().equals(Util.getStrChk(row.get("DAY").getObj()))
+                        v.getSeq().equals(Util.getStrChk(row.get("SEQ")))
+                        && v.getDay().equals(Util.getStrChk(row.get("DAY")))
                 ).findFirst().orElse(null);
 
                 if(filterCellDto == null){
                     filterCellDto   =   new ExcelDTO.DetailCellDTO();
-                    filterCellDto.setSeq(Util.getStrChk(row.get("SEQ").getObj()));
-                    filterCellDto.setWeekDay(Util.getStrChk(row.get("WEEK_DAY").getObj()));
-                    filterCellDto.setDay(Util.getStrChk(row.get("DAY").getObj()));
-                    filterCellDto.setWorkTypeName(Util.getStrChk(row.get("CODE_NAME").getObj()));
-                    filterCellDto.setSchStart(Util.getStrChk(row.get("REQ_START_TIME").getObj()));
-                    filterCellDto.setSchEnd(Util.getStrChk(row.get("REQ_END_TIME").getObj()));
-                    filterCellDto.setCapsStart(Util.getStrChk(row.get("CAPS_START_TIME").getObj()));
-                    filterCellDto.setCapsEnd(Util.getStrChk(row.get("CAPS_END_TIME").getObj()));
-                    filterCellDto.setAddHour(Util.getDouble(row.get("ADD_WORK_HOUR").getObj()));
-                    filterCellDto.setNightHour(Util.getDouble(row.get("NIGHT_WORK_HOUR").getObj()));
-                    filterCellDto.setHoliHour(Util.getDouble(row.get("HOLIDAY_WORK_HOUR").getObj()));
-                    filterCellDto.setHoliAddHour(Util.getDouble(row.get("HOLIDAY_ADD_HOUR").getObj()));
+                    filterCellDto.setSeq(Util.getStrChk(row.get("SEQ")));
+                    filterCellDto.setWeekDay(Util.getStrChk(row.get("WEEK_DAY")));
+                    filterCellDto.setDay(Util.getStrChk(row.get("DAY")));
+                    filterCellDto.setWorkTypeName(Util.getStrChk(row.get("CODE_NAME")));
+                    filterCellDto.setSchStart(Util.getStrChk(row.get("REQ_START_TIME")));
+                    filterCellDto.setSchEnd(Util.getStrChk(row.get("REQ_END_TIME")));
+                    filterCellDto.setCapsStart(Util.getStrChk(row.get("CAPS_START_TIME")));
+                    filterCellDto.setCapsEnd(Util.getStrChk(row.get("CAPS_END_TIME")));
+                    filterCellDto.setAddHour(Util.getDouble(row.get("ADD_WORK_HOUR")));
+                    filterCellDto.setNightHour(Util.getDouble(row.get("NIGHT_WORK_HOUR")));
+                    filterCellDto.setHoliHour(Util.getDouble(row.get("HOLIDAY_WORK_HOUR")));
+                    filterCellDto.setHoliAddHour(Util.getDouble(row.get("HOLIDAY_ADD_HOUR")));
                     filterRowDto.getCellList().add(filterCellDto);
                 }
 
@@ -5937,25 +5949,25 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         return execute(()->{
             List<ExcelDTO.DailyDTO> ret = new ArrayList<>();
 
-            List<Map<String, DbTypeDTO>> tmpTable = dto.getResult().get(0);
-            List<Map<String, DbTypeDTO>> tmpTable2 = dto.getResult().get(1);
+            List<Map<String, Object>> tmpTable = dto.getResult().get(0);
+            List<Map<String, Object>> tmpTable2 = dto.getResult().get(1);
 
             if(tmpTable.isEmpty()){
                 throw new BizException("convDailyData", "데이터가 없습니다.");
             }
 
-            for(Map<String,DbTypeDTO> row: tmpTable){
+            for(Map<String,Object> row: tmpTable){
 
                 String targetDate = flag
-                        ? Util.getStrChk(row.get("REQ_DATE").getObj())
-                        : Util.getStrChk(row.get("YEAR").getObj())
-                        + Util.getStrChk(row.get("MON").getObj());
+                        ? Util.getStrChk(row.get("REQ_DATE"))
+                        : Util.getStrChk(row.get("YEAR"))
+                        + Util.getStrChk(row.get("MON"));
 
                 ExcelDTO.DailyDTO filterDto = ret.stream()
                         .filter(v ->
                                 targetDate.equals(v.getDate())
-                                        && Util.getStrChk(row.get("TERMINAL_CODE").getObj()).equals(v.getTerminalCode())
-                                        && Util.getStrChk(row.get("TEAM_CODE").getObj()).equals(v.getTeamCode())
+                                        && Util.getStrChk(row.get("TERMINAL_CODE")).equals(v.getTerminalCode())
+                                        && Util.getStrChk(row.get("TEAM_CODE")).equals(v.getTeamCode())
                         )
                         .findFirst()
                         .orElse(null);
@@ -5963,42 +5975,42 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 if(filterDto==null){
                     filterDto   =   new ExcelDTO.DailyDTO();
                     filterDto.setDate(targetDate);
-                    filterDto.setTeamCode(Util.getStrChk(row.get("TEAM_CODE").getObj()));
-                    filterDto.setTeamName(Util.getStrChk(row.get("TEAM_NAME").getObj()));
-                    filterDto.setTerminalCode(Util.getStrChk(row.get("TERMINAL_CODE").getObj()));
+                    filterDto.setTeamCode(Util.getStrChk(row.get("TEAM_CODE")));
+                    filterDto.setTeamName(Util.getStrChk(row.get("TEAM_NAME")));
+                    filterDto.setTerminalCode(Util.getStrChk(row.get("TERMINAL_CODE")));
 
                     filterDto.setRowList(new ArrayList<>());
 
-                    Map<String,DbTypeDTO> tmpDbRow = tmpTable2.stream().filter((v)->
-                                v.get("REQ_DATE").getObj().equals(targetDate)
-                            &&  v.get("TEAM_CODE").getObj().equals(Util.getStrChk(row.get("TEAM_CODE").getObj()))
-                                        &&  v.get("TERMINAL_CODE").getObj().equals(Util.getStrChk(row.get("TERMINAL_CODE").getObj()))
+                    Map<String,Object> tmpDbRow = tmpTable2.stream().filter((v)->
+                                v.get("REQ_DATE").equals(targetDate)
+                            &&  v.get("TEAM_CODE").equals(Util.getStrChk(row.get("TEAM_CODE")))
+                                        &&  v.get("TERMINAL_CODE").equals(Util.getStrChk(row.get("TERMINAL_CODE")))
                             ).findFirst().orElse(null);
 
                     if(tmpDbRow==null){
                         throw new BizException("convDailyData", "서명이 없습니다.");
                     }
-                    filterDto.setApproveSign((byte[])tmpDbRow.get("APPROVE_SIGN").getObj());
-                    filterDto.setApproveName(Util.getStrChk(tmpDbRow.get("APPROVE_NAME").getObj()));
+                    filterDto.setApproveSign((byte[])tmpDbRow.get("APPROVE_SIGN"));
+                    filterDto.setApproveName(Util.getStrChk(tmpDbRow.get("APPROVE_NAME")));
                     ret.add(filterDto);
                 }
 
                 ExcelDTO.DailyRowDTO tmpRowDto = new ExcelDTO.DailyRowDTO();
-                tmpRowDto.setDate(Util.getStrChk(row.get("REQ_DATE").getObj()));
-                tmpRowDto.setRemark(Util.getStrChk(row.get("REMARK").getObj()));
-                tmpRowDto.setSeq(Util.getDecimal(row.get("SEQ").getObj()));
+                tmpRowDto.setDate(Util.getStrChk(row.get("REQ_DATE")));
+                tmpRowDto.setRemark(Util.getStrChk(row.get("REMARK")));
+                tmpRowDto.setSeq(Util.getDecimal(row.get("SEQ")));
 
-                tmpRowDto.setUserName(Util.getStrChk(row.get("USER_NAME").getObj()));
-                tmpRowDto.setAddHour(Util.getDouble(row.get("ADD_WORK_HOUR").getObj()));
-                tmpRowDto.setHoliHour(Util.getDouble(row.get("HOLIDAY_WORK_HOUR").getObj()));
-                tmpRowDto.setNightHour(Util.getDouble(row.get("NIGHT_WORK_HOUR").getObj()));
-                tmpRowDto.setHoliAddHour(Util.getDouble(row.get("HOLIDAY_ADD_HOUR").getObj()));
-                tmpRowDto.setTeamCode(Util.getStrChk(row.get("TEAM_CODE").getObj()));
-                tmpRowDto.setTerminalCode(Util.getStrChk(row.get("TERMINAL_CODE").getObj()));
+                tmpRowDto.setUserName(Util.getStrChk(row.get("USER_NAME")));
+                tmpRowDto.setAddHour(Util.getDouble(row.get("ADD_WORK_HOUR")));
+                tmpRowDto.setHoliHour(Util.getDouble(row.get("HOLIDAY_WORK_HOUR")));
+                tmpRowDto.setNightHour(Util.getDouble(row.get("NIGHT_WORK_HOUR")));
+                tmpRowDto.setHoliAddHour(Util.getDouble(row.get("HOLIDAY_ADD_HOUR")));
+                tmpRowDto.setTeamCode(Util.getStrChk(row.get("TEAM_CODE")));
+                tmpRowDto.setTerminalCode(Util.getStrChk(row.get("TERMINAL_CODE")));
 
-                tmpRowDto.setReqStartTime(Util.getStrChk(row.get("REQ_START_TIME").getObj()));
-                tmpRowDto.setReqEndTime(Util.getStrChk(row.get("REQ_END_TIME").getObj()));
-                tmpRowDto.setWorkTypeName(Util.getStrChk(row.get("WORK_TYPE_NAME").getObj()));
+                tmpRowDto.setReqStartTime(Util.getStrChk(row.get("REQ_START_TIME")));
+                tmpRowDto.setReqEndTime(Util.getStrChk(row.get("REQ_END_TIME")));
+                tmpRowDto.setWorkTypeName(Util.getStrChk(row.get("WORK_TYPE_NAME")));
 
                 filterDto.getRowList().add(tmpRowDto);
 
@@ -6036,7 +6048,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             ExcelDTO.SchMasterDTO result = new ExcelDTO.SchMasterDTO();
             List<ExcelDTO.SchDTO> ret = new ArrayList<>();
 
-            List<Map<String, DbTypeDTO>> tmpTable = null;
+            List<Map<String, Object>> tmpTable = null;
 
             tmpTable = dto.getResult().get(0);
 
@@ -6044,14 +6056,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
             int holiday = 0;
 
-            for(Map<String,DbTypeDTO> row : tmpTable){
-                if(!Util.getStrChk(row.get("HOLIDAY_CODE").getObj()).isEmpty()){
+            for(Map<String,Object> row : tmpTable){
+                if(!Util.getStrChk(row.get("HOLIDAY_CODE")).isEmpty()){
                     holiday++;
                 }
-                ExcelDTO.SchHeaderDTO tmpDto = new ExcelDTO.SchHeaderDTO(Util.getStrChk(row.get("DD").getObj())
-                        ,Util.getStrChk(row.get("DD_NAME").getObj())
-                        ,Util.getStrChk(row.get("MON").getObj())
-                        ,Util.getStrChk(row.get("HOLIDAY_CODE").getObj()));
+                ExcelDTO.SchHeaderDTO tmpDto = new ExcelDTO.SchHeaderDTO(Util.getStrChk(row.get("DD"))
+                        ,Util.getStrChk(row.get("DD_NAME"))
+                        ,Util.getStrChk(row.get("MON"))
+                        ,Util.getStrChk(row.get("HOLIDAY_CODE")));
                 headers.add(tmpDto);
             }
 
@@ -6059,37 +6071,37 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
             tmpTable = dto.getResult().get(1);
 
-            for(Map<String,DbTypeDTO> row : tmpTable){
+            for(Map<String,Object> row : tmpTable){
 
                 ExcelDTO.SchDTO tmpFilter = ret.stream()
-                        .filter(v -> v.getYyyy().equals(Util.getStrChk(row.get("YEAR").getObj()))
-                                &&v.getMon().equals(Util.getStrChk(row.get("MON").getObj()))
-                                &&v.getTerminalCode().equals(Util.getStrChk(row.get("TERMINAL_CODE").getObj()))
-                                &&v.getTeamCode().equals(Util.getStrChk(row.get("TEAM_CODE").getObj()))
+                        .filter(v -> v.getYyyy().equals(Util.getStrChk(row.get("YEAR")))
+                                &&v.getMon().equals(Util.getStrChk(row.get("MON")))
+                                &&v.getTerminalCode().equals(Util.getStrChk(row.get("TERMINAL_CODE")))
+                                &&v.getTeamCode().equals(Util.getStrChk(row.get("TEAM_CODE")))
                         )
                         .findFirst()
                         .orElse(null);
                 if(tmpFilter == null){
-                    byte[] createUser = (byte[])row.get("SAVE_SIGN").getObj();
-                    byte[] approveUser = (byte[])row.get("CLOSE_SIGN").getObj();
+                    byte[] createUser = (byte[])row.get("SAVE_SIGN");
+                    byte[] approveUser = (byte[])row.get("CLOSE_SIGN");
                     List<ExcelDTO.SchRowDTO> tmpRow = new ArrayList<>();
-                    ExcelDTO.SchRowDTO tmpRowDto = new ExcelDTO.SchRowDTO(Util.getStrChk(row.get("USER_SID").getObj()),Util.getStrChk(row.get("USER_NAME").getObj()),""
-                            ,Util.getStrChk(row.get("HOLIDAY_USE").getObj()),Util.getStrChk(row.get("ANN_DAY").getObj()),new ArrayList<>());
+                    ExcelDTO.SchRowDTO tmpRowDto = new ExcelDTO.SchRowDTO(Util.getStrChk(row.get("USER_SID")),Util.getStrChk(row.get("USER_NAME")),""
+                            ,Util.getStrChk(row.get("HOLIDAY_USE")),Util.getStrChk(row.get("ANN_DAY")),new ArrayList<>());
                     tmpRow.add(tmpRowDto);
-                    tmpFilter = new ExcelDTO.SchDTO(Util.getStrChk(row.get("YEAR").getObj())
-                            ,Util.getStrChk(row.get("MON").getObj())
-                            ,Util.getStrChk(row.get("TEAM_CODE").getObj()),Util.getStrChk(row.get("TEAM_NAME").getObj()),Util.getStrChk(row.get("TERMINAL_CODE").getObj())
+                    tmpFilter = new ExcelDTO.SchDTO(Util.getStrChk(row.get("YEAR"))
+                            ,Util.getStrChk(row.get("MON"))
+                            ,Util.getStrChk(row.get("TEAM_CODE")),Util.getStrChk(row.get("TEAM_NAME")),Util.getStrChk(row.get("TERMINAL_CODE"))
                             ,createUser,approveUser,Util.getStrChk(holiday),tmpRow);
                     ret.add(tmpFilter);
                 }else{
                     if(tmpFilter.getApproveUser()==null||tmpFilter.getApproveUser().length==0){
-                        tmpFilter.setApproveUser((byte[])row.get("CLOSE_SIGN").getObj());
+                        tmpFilter.setApproveUser((byte[])row.get("CLOSE_SIGN"));
                     }
-                    ExcelDTO.SchRowDTO rowFilter = tmpFilter.getRows().stream().filter(v->v.getUserSid().equals(Util.getStrChk(row.get("USER_SID").getObj())))
+                    ExcelDTO.SchRowDTO rowFilter = tmpFilter.getRows().stream().filter(v->v.getUserSid().equals(Util.getStrChk(row.get("USER_SID"))))
                             .findFirst().orElse(null);
                     if(rowFilter == null){
-                        ExcelDTO.SchRowDTO tmpRowDto = new ExcelDTO.SchRowDTO(Util.getStrChk(row.get("USER_SID").getObj()),Util.getStrChk(row.get("USER_NAME").getObj()),""
-                                ,Util.getStrChk(row.get("HOLIDAY_USE").getObj()),Util.getStrChk(row.get("ANN_DAY").getObj()),new ArrayList<>());
+                        ExcelDTO.SchRowDTO tmpRowDto = new ExcelDTO.SchRowDTO(Util.getStrChk(row.get("USER_SID")),Util.getStrChk(row.get("USER_NAME")),""
+                                ,Util.getStrChk(row.get("HOLIDAY_USE")),Util.getStrChk(row.get("ANN_DAY")),new ArrayList<>());
                         tmpFilter.getRows().add(tmpRowDto);
                     }
                 }
@@ -6097,27 +6109,27 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
             tmpTable = dto.getResult().get(2);
 
-            for(Map<String,DbTypeDTO> row : tmpTable){
+            for(Map<String,Object> row : tmpTable){
 
                 ExcelDTO.SchDTO schTmp = ret.stream()
                         .filter(v ->
-                                v.getYyyy().equals(Util.getStrChk(row.get("YEAR").getObj()))
-                                        && v.getMon().equals(Util.getStrChk(row.get("MON").getObj()))
-                                            && v.getTeamCode().equals(Util.getStrChk(row.get("TEAM_CODE").getObj()))
-                                            && v.getTerminalCode().equals(Util.getStrChk(row.get("TERMINAL_CODE").getObj()))
+                                v.getYyyy().equals(Util.getStrChk(row.get("YEAR")))
+                                        && v.getMon().equals(Util.getStrChk(row.get("MON")))
+                                            && v.getTeamCode().equals(Util.getStrChk(row.get("TEAM_CODE")))
+                                            && v.getTerminalCode().equals(Util.getStrChk(row.get("TERMINAL_CODE")))
                         )
                         .findFirst().orElse(null);
                 if(schTmp != null){
-                    ExcelDTO.SchRowDTO rowFilter = schTmp.getRows().stream().filter(v->v.getUserSid().equals(Util.getStrChk(row.get("USER_SID").getObj())))
+                    ExcelDTO.SchRowDTO rowFilter = schTmp.getRows().stream().filter(v->v.getUserSid().equals(Util.getStrChk(row.get("USER_SID"))))
                             .findFirst().orElse(null);
                     if(rowFilter != null){
-                        ExcelDTO.SchCellDTO cellFilter = rowFilter.getCells().stream().filter(v->v.getDay().equals(Util.getStrChk(row.get("DAY").getObj())))
+                        ExcelDTO.SchCellDTO cellFilter = rowFilter.getCells().stream().filter(v->v.getDay().equals(Util.getStrChk(row.get("DAY"))))
                                 .findFirst()
                                 .orElse(null);
                         if(cellFilter == null){
                             ExcelDTO.SchCellDTO addTmp = new ExcelDTO.SchCellDTO();
-                            addTmp.setDay(Util.getStrChk(row.get("DAY").getObj()));
-                            addTmp.setWorkTypeCode(Util.getStrChk(row.get("WORK_TYPE_CODE").getObj()));
+                            addTmp.setDay(Util.getStrChk(row.get("DAY")));
+                            addTmp.setWorkTypeCode(Util.getStrChk(row.get("WORK_TYPE_CODE")));
                             rowFilter.getCells().add(addTmp);
 
                         }
@@ -6140,18 +6152,18 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         return execute(()->{
             Map<BigDecimal,List<Map<String,Object>>> ret = new LinkedHashMap<>();
 
-            for(Map<String,DbTypeDTO> row : dto.getResult().get(0)){
-                BigDecimal userSid = Util.getDecimal(row.get("USER_SID").getObj());
+            for(Map<String,Object> row : dto.getResult().get(0)){
+                BigDecimal userSid = Util.getDecimal(row.get("USER_SID"));
 
 
                 if(!ret.containsKey(userSid)){
                     ret.put(userSid,new ArrayList<>());
                 }
                 Map<String,Object> tmpMap = new LinkedHashMap<>();
-                for(Map.Entry<String,DbTypeDTO> entry : row.entrySet()){
+                for(Map.Entry<String,Object> entry : row.entrySet()){
                     String key = entry.getKey();
-                    DbTypeDTO value = entry.getValue();
-                    tmpMap.put(key,value.getObj());
+                    Object value = entry.getValue();
+                    tmpMap.put(key,value);
                 }
                 ret.get(userSid).add(tmpMap);
             }

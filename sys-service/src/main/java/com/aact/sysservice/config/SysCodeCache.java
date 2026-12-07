@@ -4,7 +4,7 @@ package com.aact.sysservice.config;
 import com.aact.common.DbDto;
 import com.aact.common.ResponseDTO;
 import com.aact.common.Util;
-import com.aact.sysservice.repo.SysRepo;
+import com.aact.common.repo.SysRepo;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,15 +22,13 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 public class SysCodeCache {
 
-    private final ObjectProvider<SysRepo> sysRepo;
-
     private final Map<String, List<Map<String, Object>>> cache = new ConcurrentHashMap<String, List<Map<String, Object>>>();
 
     @PostConstruct
     public void load() {
         log.info("공통코드 캐시 로딩 시작...");
 
-        SysRepo repo = sysRepo.getObject();
+        SysRepo repo = new SysRepo();
         if(!cache.isEmpty()){
             cache.clear();
         }
@@ -40,8 +38,7 @@ public class SysCodeCache {
         if (dbRet.getErrFlag().equals("Y")) {
             ResponseDTO.setError("공통코드 로드", dbRet.getErrMsg());
         } else {
-            ResponseDTO<Map<Integer, List<Map<String, Object>>>> ret = ResponseDTO.from(dbRet);
-            for(Map<String,Object> row:ret.getData().get(0)){
+            for(Map<String,Object> row:dbRet.getResult().get(0)){
 
                 String classCode = Util.getStrChk(row.get("CLASS_CODE"));
                 if(classCode.isBlank()){
@@ -66,15 +63,14 @@ public class SysCodeCache {
 
         cache.remove(classCode);
 
-        SysRepo repo = sysRepo.getObject();
+        SysRepo repo = new SysRepo();
 
         DbDto dbRet = repo.getAllCode(classCode);
 
         if (dbRet.getErrFlag().equals("Y")) {
             ResponseDTO.setError("공통코드 로드", dbRet.getErrMsg());
         } else {
-            ResponseDTO<Map<Integer, List<Map<String, Object>>>> ret = ResponseDTO.from(dbRet);
-            for(Map<String,Object> row:ret.getData().get(0)){
+            for(Map<String,Object> row:dbRet.getResult().get(0)){
 
                 String tmpClassCode = Util.getStrChk(row.get("CLASS_CODE"));
                 if(tmpClassCode.isBlank()){
@@ -100,8 +96,7 @@ public class SysCodeCache {
         if (dbRet.getErrFlag().equals("Y")) {
             ResponseDTO.setError("공통코드 로드", dbRet.getErrMsg());
         } else {
-            ResponseDTO<Map<Integer, List<Map<String, Object>>>> ret = ResponseDTO.from(dbRet);
-            for(Map<String,Object> row:ret.getData().get(0)){
+            for(Map<String,Object> row:dbRet.getResult().get(0)){
 
                 String tmpClassCode = Util.getStrChk(row.get("CLASS_CODE"));
                 if(tmpClassCode.isBlank()){

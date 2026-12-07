@@ -1,10 +1,7 @@
 package com.aact.authservice.service;
 
-import com.aact.authservice.repo.UserRepo;
-import com.aact.common.DbDto;
-import com.aact.common.ResponseDTO;
-import com.aact.common.ServiceBase;
-import com.aact.common.Util;
+import com.aact.common.*;
+import com.aact.common.repo.UserRepo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -23,15 +20,13 @@ public class RetiredUserCleanupService extends ServiceBase {
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("yyyyMMdd");
 
-    private final ObjectProvider<UserRepo> userRepoProvider;
-
     public ResponseDTO<?> deactivateRetiredUsers() {
         // 예: 2026-10-10 실행 시 20261001
         String cutoffDate = LocalDate.now(KOREA)
                 .withDayOfMonth(1)
                 .format(DATE_FORMAT);
 
-        UserRepo repo = userRepoProvider.getObject();
+        UserRepo repo = new UserRepo();
 
         return execute(repo, () -> {
             DbDto dbRet = repo.setUserM010_023(
@@ -48,7 +43,11 @@ public class RetiredUserCleanupService extends ServiceBase {
                     cutoffDate
             );
 
-            return okOrThrow("setUserM010_023", dbRet);
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("deactivateRetiredUsers", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
     }
 }

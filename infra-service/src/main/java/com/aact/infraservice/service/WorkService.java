@@ -1,7 +1,7 @@
 package com.aact.infraservice.service;
 
 import com.aact.common.ResponseDTO;
-import com.aact.infraservice.dto.CapsTimeDTO;
+import com.aact.common.CapsTimeDTO;
 import com.aact.infraservice.dto.WorkDTO;
 
 import java.math.BigDecimal;

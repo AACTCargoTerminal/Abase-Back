@@ -16,7 +16,7 @@ public class DbDto {
 	
 	
 	
-	private Map<Integer, List<Map<String, DbTypeDTO>>> result;
+	private Map<Integer, List<Map<String, Object>>> result;
 	private String errFlag;
 	private String errCode;
 	private String errMsg;

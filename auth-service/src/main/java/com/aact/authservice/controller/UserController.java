@@ -8,6 +8,7 @@ import com.aact.authservice.service.UserSevice;
 import com.aact.common.ResponseDTO;
 import com.aact.common.SysException;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
@@ -30,8 +31,8 @@ public class UserController {
             consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE
     )
-    public ResponseDTO<?> login(HttpServletRequest reqs, @RequestBody @Validated LoginReq.LoginDTO req) {
-        return userSevice.login(req,reqs);
+    public ResponseDTO<?> login(HttpServletRequest reqs, HttpServletResponse hRes, @RequestBody @Validated LoginReq.LoginDTO req) {
+        return userSevice.login(req,reqs,hRes);
     }
     @GetMapping(value = "/verity")
     public ResponseDTO<?> verity() {

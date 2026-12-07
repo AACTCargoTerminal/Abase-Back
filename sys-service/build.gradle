@@ -9,8 +9,6 @@ bootJar {
 
 dependencies {
     implementation project(':common-core')
-    implementation project(':common-db')
-    implementation project(':common-secure')
     implementation 'org.springframework.boot:spring-boot-starter'
     implementation("org.mybatis.spring.boot:mybatis-spring-boot-starter:3.0.3")
     implementation 'org.springframework.session:spring-session-data-redis'
