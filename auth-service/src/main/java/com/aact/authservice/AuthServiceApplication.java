@@ -10,11 +10,12 @@ import org.springframework.scheduling.annotation.EnableScheduling;
         DataSourceAutoConfiguration.class
 })
 @ComponentScan(basePackages = {
-        "com.aact.authservice",
+        "com.aact.common.bean",
         "com.aact.common.secureBean",
         "com.aact.common.dbBean",
-        "com.aact.common.bean",
-        "com.aact.common.clientService"
+        "com.aact.common.clientBean",
+        "com.aact.common.clientService",
+        "com.aact.authservice",
 })
 @EnableScheduling
 public class AuthServiceApplication {
