@@ -29,6 +29,14 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class GearServiceImpl extends ServiceBase implements GearService {
 
+    // 정기 일괄 신청 양식 : GEAR 시트 (1행 품목 이름 / 2행 숨김 : 부서 · 양식 표시 · 품목 코드 / 3행부터 사람), SIZE 시트(숨김) → 칸마다 사이즈 드롭다운
+    private static final String REGULAR_SHEET = "GEAR";
+    private static final String SIZE_SHEET = "SIZE";
+    private static final String DONE_SHEET = "신청완료";   // 이번 회차 이미 신청한 사람 (보기만)
+    private static final String REGULAR_MARK = "GEAR_REGULAR";
+    private static final int ITEM_COL = 2;   // 0 사번, 1 이름, 2~ 품목
+    private static final int USER_ROW = 2;   // 0 품목 이름, 1 품목 코드(숨김), 2~ 사람
+
     @Override
     public ResponseDTO<?> getGearApplyL010_001(String issueBaseYear, String issueSeasonCode, String applyStatus) {
         ClsUserInfo info = UserContext.get();
@@ -175,14 +183,6 @@ public class GearServiceImpl extends ServiceBase implements GearService {
             return ResponseDTO.setSuc(dbRet);
         });
     }
-
-    // 정기 일괄 신청 양식 : GEAR 시트 (1행 품목 이름 / 2행 숨김 : 부서 · 양식 표시 · 품목 코드 / 3행부터 사람), SIZE 시트(숨김) → 칸마다 사이즈 드롭다운
-    private static final String REGULAR_SHEET = "GEAR";
-    private static final String SIZE_SHEET = "SIZE";
-    private static final String DONE_SHEET = "신청완료";   // 이번 회차 이미 신청한 사람 (보기만)
-    private static final String REGULAR_MARK = "GEAR_REGULAR";
-    private static final int ITEM_COL = 2;   // 0 사번, 1 이름, 2~ 품목
-    private static final int USER_ROW = 2;   // 0 품목 이름, 1 품목 코드(숨김), 2~ 사람
 
     // 없는 칸은 "" (프로시저 컴파일 전 등)
     private String str(Map<String, Object> row, String key) {
