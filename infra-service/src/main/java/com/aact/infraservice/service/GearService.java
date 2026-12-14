@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 public interface GearService {
 
     /**
-     * 내 피복 신청 목록 조회
+     * 내 피복 신청 목록 조회 (0 신청 + 가능 여부 · 지급일 / 1 품목 / 2 정기 일괄 부서)
      * @param issueBaseYear 지급 기준연도 YYYY
      * @param issueSeasonCode 공통코드 GRSEA 회차
      * @param applyStatus 신청 상태 (APPLY, PARTIAL, ISSUED, CANCEL)
@@ -38,11 +38,23 @@ public interface GearService {
     ResponseDTO<?> getGearApplyM010_003(BigDecimal gearApplySid);
 
     /**
-     * 신청 가능 유형 조회 (신규 · 정기 / 교체 가능 여부)
+     * 신청 가능 유형 조회 (0 신규 · 정기 / 교체 가능 여부 · 서명 · 동의서 / 1 교체 사유 목록)
      * @param issueSeasonCode 공통코드 GRSEA 회차
      * @return
      */
     ResponseDTO<?> getGearApplyM010_004(String issueSeasonCode);
+
+    /**
+     * 방문 예약 가능 일시 조회 (날짜 · 시간 · 표시 이름 · 변경 여유 시간)
+     * @return
+     */
+    ResponseDTO<?> getGearApplyM010_005();
+
+    /**
+     * 품목별 고를 수 있는 사이즈 조회
+     * @return
+     */
+    ResponseDTO<?> getGearApplyM010_006();
 
     /**
      * 피복 신청 저장 (OUT 신청 키값 돌려줌)

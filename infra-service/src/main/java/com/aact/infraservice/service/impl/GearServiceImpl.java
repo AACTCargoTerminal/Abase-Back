@@ -122,6 +122,38 @@ public class GearServiceImpl extends ServiceBase implements GearService {
     }
 
     @Override
+    public ResponseDTO<?> getGearApplyM010_005() {
+        ClsUserInfo info = UserContext.get();
+        GearRepo repo = new GearRepo();
+
+        return execute(repo, () -> {
+            DbDto dbRet = repo.getGearApplyM010_005(info.getUserLang(), Util.getGUID(), info.getUserId(), info.getUserIpAddress(), info.getPgmId());
+
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getGearApplyM010_005", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
+        });
+    }
+
+    @Override
+    public ResponseDTO<?> getGearApplyM010_006() {
+        ClsUserInfo info = UserContext.get();
+        GearRepo repo = new GearRepo();
+
+        return execute(repo, () -> {
+            DbDto dbRet = repo.getGearApplyM010_006(info.getUserLang(), Util.getGUID(), info.getUserId(), info.getUserIpAddress(), info.getPgmId());
+
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getGearApplyM010_006", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
+        });
+    }
+
+    @Override
     public ResponseDTO<?> setGearApplyM010_010(GearDTO.ApplySaveDTO dto) {
         ClsUserInfo info = UserContext.get();
         GearRepo repo = new GearRepo();

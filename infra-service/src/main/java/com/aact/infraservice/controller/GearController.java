@@ -52,6 +52,18 @@ public class GearController {
         return gearService.getGearApplyM010_004(issueSeasonCode);
     }
 
+    // 방문 예약 가능 일시
+    @GetMapping("/getGearApplyM010_005")
+    public ResponseDTO<?> getGearApplyM010_005() {
+        return gearService.getGearApplyM010_005();
+    }
+
+    // 품목별 사이즈
+    @GetMapping("/getGearApplyM010_006")
+    public ResponseDTO<?> getGearApplyM010_006() {
+        return gearService.getGearApplyM010_006();
+    }
+
     // 신청 저장
     @PostMapping("/setGearApplyM010_010")
     public ResponseDTO<?> setGearApplyM010_010(@RequestBody GearDTO.ApplySaveDTO dto) {

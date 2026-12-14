@@ -17,7 +17,6 @@ public class GearRepo extends BizBase {
     public GearRepo(){
         connect();
     }
-
     public DbDto getGearApplyL010_001(String issueBaseYear, String issueSeasonCode, String applyStatus, String langCode, String guid, String userId, String ipAddr, String pgmId) {
         List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_ISSUE_BASE_YEAR", issueBaseYear));
@@ -25,11 +24,12 @@ public class GearRepo extends BizBase {
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_APPLY_STATUS", applyStatus));
         addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
         input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_RESULT_CURSOR", ""));
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_DETAIL_CURSOR", ""));
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_DEPT_CURSOR", ""));
         addCommonOut(input);
         return callProc("USR_GEAR_APPLY_L010.PHM_GEAR_APPLY_L010_001", input);
     }
 
-    // 정기 일괄 신청 양식 : 커서 4개 → getResult() 0 사람 × 품목 / 1 품목 / 2 사이즈 / 3 이미 신청한 사람
     public DbDto getGearApplyL010_002(String deptCode, String langCode, String guid, String userId, String ipAddr, String pgmId) {
         List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_DEPT_CODE", deptCode));
@@ -48,6 +48,7 @@ public class GearRepo extends BizBase {
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_ISSUE_SEASON_CODE", issueSeasonCode));
         addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
         input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_RESULT_CURSOR", ""));
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_TAB_CURSOR", ""));
         addCommonOut(input);
         return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_001", input);
     }
@@ -74,8 +75,25 @@ public class GearRepo extends BizBase {
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_ISSUE_SEASON_CODE", issueSeasonCode));
         addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
         input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_RESULT_CURSOR", ""));
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_REASON_CURSOR", ""));
         addCommonOut(input);
         return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_004", input);
+    }
+
+    public DbDto getGearApplyM010_005(String langCode, String guid, String userId, String ipAddr, String pgmId) {
+        List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
+        addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_RESULT_CURSOR", ""));
+        addCommonOut(input);
+        return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_005", input);
+    }
+
+    public DbDto getGearApplyM010_006(String langCode, String guid, String userId, String ipAddr, String pgmId) {
+        List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
+        addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_RESULT_CURSOR", ""));
+        addCommonOut(input);
+        return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_006", input);
     }
 
     public DbDto setGearApplyM010_010(String applyType, String issueSeasonCode, String replaceReason, String itemList,
@@ -91,7 +109,6 @@ public class GearRepo extends BizBase {
         return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_010", input);
     }
 
-    // 정기 일괄 신청 한 사람 (itemList = '품목:사이즈이름,...')
     public DbDto setGearApplyM010_013(String deptCode, String targetUserId, String itemList,
                                       String langCode, String guid, String userId, String ipAddr, String pgmId) {
         List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
@@ -103,7 +120,6 @@ public class GearRepo extends BizBase {
         return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_013", input);
     }
 
-    // 신청 사이즈 변경 (itemList = '품목:사이즈코드,...')
     public DbDto setGearApplyM010_014(BigDecimal gearApplySid, String itemList,
                                       String langCode, String guid, String userId, String ipAddr, String pgmId) {
         List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
@@ -114,7 +130,6 @@ public class GearRepo extends BizBase {
         return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_014", input);
     }
 
-    // 방문 예약
     public DbDto setGearApplyM010_011(BigDecimal gearApplySid, String visitDate, String visitTime, String langCode, String guid, String userId, String ipAddr, String pgmId) {
         List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
         input.add(new DbTypeDTO(Type.DECIMAL, Inout.IN, "I_GEAR_APPLY_SID", gearApplySid));
