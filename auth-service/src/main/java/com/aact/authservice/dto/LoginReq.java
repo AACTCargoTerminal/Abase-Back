@@ -18,4 +18,15 @@ public class LoginReq {
           ) {
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record MobileLoginDTO(
+            @JsonProperty("username") @JsonDeserialize(using = EmptyAsDeserializer.class) @EmptyAs(value = "*",label = "계정명") String username,
+            @JsonProperty("password") @JsonDeserialize(using = EmptyAsDeserializer.class) @EmptyAs(value = "*",label = "패스워드") String password,
+            @JsonProperty("modelName") @JsonDeserialize(using = EmptyAsDeserializer.class) @EmptyAs(value = "*",label = "모델명") String modelName,
+            @JsonProperty("manufacturer") @JsonDeserialize(using = EmptyAsDeserializer.class) @EmptyAs(value = "*",label = "제조사") String manufacturer,
+            @JsonProperty("securityLevel") @JsonDeserialize(using = EmptyAsDeserializer.class) @EmptyAs(value = "*",label = "보안레벨") String securityLevel,
+            @JsonProperty("platform") @JsonDeserialize(using = EmptyAsDeserializer.class) @EmptyAs(value = "*",label = "플랫폼") String platform
+    ) {
+    }
+
 }

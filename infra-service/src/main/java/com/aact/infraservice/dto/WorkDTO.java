@@ -201,6 +201,39 @@ public class WorkDTO {
             @JsonProperty("array") List<WorkDefaultDTO> array){}
 
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record HrSchSave(
+            @JsonProperty("year") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*",label = "년도") String year,
+            @JsonProperty("mon") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*",label = "월") String mon,
+            @JsonProperty("userSid") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*",label = "사용자정보") BigDecimal userSid,
+            @JsonProperty("holiCount") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("0") BigDecimal holiCount) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record HrDetailSaveDTO(
+            @JsonProperty("YEAR") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*",label = "년도") String yyyy,
+            @JsonProperty("MON") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*",label = "월") String mon,
+            @JsonProperty("DAY") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*",label = "일") String day,
+            @JsonProperty("USER_SID") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*",label = "사용자정보") BigDecimal userSid,
+            @JsonProperty("SEQ") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*",label = "순번") BigDecimal seq,
+            @JsonProperty("HOLIDAY") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") BigDecimal holiday,
+            @JsonProperty("WORK_TYPE_CODE") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") String workTypeCode,
+            @JsonProperty("OT_WORK_TYPE_CODE") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") String otWorkTypeCode,
+            @JsonProperty("CAPS_START_TIME") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") String capsStartTime,
+            @JsonProperty("CAPS_END_TIME") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") String capsEndTime,
+            @JsonProperty("REQ_START_TIME") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") String reqStartTime,
+            @JsonProperty("REQ_END_TIME") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") String reqEndTime,
+            @JsonProperty("ADD_DAY") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") BigDecimal addDay,
+            @JsonProperty("REMARK") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") String remark,
+            @JsonProperty("APPROVE_ID") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") String approveId,
+            @JsonProperty("OT_APPROVE_TIME") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") String otApproveTime,
+            @JsonProperty("ADD_WORK_HOUR") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") BigDecimal addHour,
+            @JsonProperty("NIGHT_WORK_HOUR") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") BigDecimal nightHour,
+            @JsonProperty("HOLIDAY_WORK_HOUR") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") BigDecimal holiHour,
+            @JsonProperty("HOLIDAY_ADD_HOUR") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") BigDecimal holiDayAdd) {
+
+    }
+
     public record AutoKey(String teamCode, String terminalCode) {}
 
 }

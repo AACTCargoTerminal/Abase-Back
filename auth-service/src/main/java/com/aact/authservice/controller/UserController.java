@@ -34,6 +34,14 @@ public class UserController {
     public ResponseDTO<?> login(HttpServletRequest reqs, HttpServletResponse hRes, @RequestBody @Validated LoginReq.LoginDTO req) {
         return userSevice.login(req,reqs,hRes);
     }
+
+    @PostMapping(
+            value = "/mobileLogin"
+    )
+    public ResponseDTO<?> mobileLogin(HttpServletRequest reqs, HttpServletResponse hRes, @RequestBody LoginReq.MobileLoginDTO req) {
+        return userSevice.mobileLogin(req,reqs,hRes);
+    }
+
     @GetMapping(value = "/verity")
     public ResponseDTO<?> verity() {
         return userSevice.verity();
@@ -136,5 +144,11 @@ public class UserController {
                                           @RequestParam("type")String type) {
 
         return userSevice.getUserM010_004(userSid,type);
+    }
+    //getUserP010_002
+    @GetMapping(value = "/getUserP010_002")
+    public ResponseDTO<?> getUserP010_002(@RequestParam("teamCode")String teamCode) {
+
+        return userSevice.getUserP010_002(teamCode);
     }
 }

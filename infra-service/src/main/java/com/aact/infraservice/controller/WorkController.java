@@ -33,8 +33,8 @@ public class WorkController {
     }
 
     @GetMapping(value = "/getWorkL010_009")
-    public ResponseDTO<?> getWorkL010_009(@RequestParam("date")String date, @RequestParam("userSid")BigDecimal userSid,@RequestParam("seq")BigDecimal seq) {
-        return workService.getWorkL010_009(date,userSid,seq);
+    public ResponseDTO<?> getWorkL010_009(@RequestParam("date")String date, @RequestParam("userSid")BigDecimal userSid) {
+        return workService.getWorkL010_009(date,userSid);
     }
 
     @GetMapping(value = "/getHoliDay")
@@ -104,7 +104,7 @@ public class WorkController {
     }
 
     @PostMapping(value = "/setWorkM010_034")
-    public ResponseDTO<?> setWorkM010_034(@RequestBody WorkDTO.HrReqSaveDTO dto) {
+    public ResponseDTO<?> setWorkM010_034(@RequestBody WorkDTO.HrDetailSaveDTO dto) {
         return workService.setWorkM010_034(dto);
     }
 
@@ -131,30 +131,25 @@ public class WorkController {
     @GetMapping(value = "/getWorkSch")
     public ResponseDTO<?> getWorkSch(@RequestParam("teamCode") String teamCode,
                                      @RequestParam("terminalCode") String terminalCode,
-                                     @RequestParam("toDate") String toDate,
-                                     @RequestParam("fromDate") String fromDate,
                                      @RequestParam("date") String date,
                                      @RequestParam("type") String type) {
-        return workService.getWorkSch(teamCode,terminalCode,toDate,fromDate,date,type);
+        return workService.getWorkSch(teamCode,terminalCode,date,type);
     }
 
     @GetMapping(value = "/getWorkTime")
     public ResponseDTO<?> getWorkTime(@RequestParam("teamCode") String teamCode,
                                      @RequestParam("terminalCode") String terminalCode,
-                                     @RequestParam("toDate") String toDate,
-                                     @RequestParam("fromDate") String fromDate,
                                       @RequestParam("date") String date,
-                                      @RequestParam("userName") String userName) {
-        return workService.getWorkTime(teamCode,terminalCode,toDate,fromDate,date,userName);
+                                      @RequestParam("userName") String userName,
+                                      @RequestParam("type") String type) {
+        return workService.getWorkTime(teamCode,terminalCode,date,userName,type);
     }
 
     @GetMapping(value = "/getWorkDetail")
     public ResponseDTO<?> getWorkDetail(@RequestParam("teamCode") String teamCode,
                                       @RequestParam("terminalCode") String terminalCode,
-                                      @RequestParam("toDate") String toDate,
-                                      @RequestParam("fromDate") String fromDate,
                                         @RequestParam("date") String date) {
-        return workService.getWorkDetail(teamCode,terminalCode,toDate,fromDate,date);
+        return workService.getWorkDetail(teamCode,terminalCode,date);
     }
     //getExWorkSch
     @GetMapping(value = "/getExWorkSch")
@@ -280,11 +275,10 @@ public class WorkController {
     }
     //getWorkL010_033
     @GetMapping(value = "/getWorkL010_033")
-    public ResponseDTO<?> getWorkL010_033(@RequestParam("monFlag")String monFlag,@RequestParam("startDate")String startDate
-                                    ,@RequestParam("endDate")String endDate,@RequestParam("teamCode")String teamCode
+    public ResponseDTO<?> getWorkL010_033(@RequestParam("startDate")String startDate, @RequestParam("teamCode")String teamCode
                                     ,@RequestParam("terminalCode")String terminalCode,@RequestParam("userName")String userName,@RequestParam("filter")String filter
     ) {
-        return workService.getWorkL010_033(monFlag, startDate, endDate, teamCode, terminalCode, userName, filter);
+        return workService.getWorkL010_033(startDate,  teamCode, terminalCode, userName, filter);
     }
     //setWorkM010_017
     @PostMapping(value = "/setWorkM010_017")
@@ -300,5 +294,10 @@ public class WorkController {
     @GetMapping(value = "/getOrgExcel")
     public ResponseDTO<?> getOrgExcel() {
         return workService.getOrgExcel();
+    }
+
+    @PostMapping(value = "/setWorkL010_042")
+    public ResponseDTO<?> setWorkL010_042(@RequestBody WorkDTO.HrSchSave dto) {
+        return workService.setWorkL010_042(dto);
     }
 }
