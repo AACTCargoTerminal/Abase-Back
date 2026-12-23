@@ -221,6 +221,12 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
                     .build();
         });
     }
+
+    @Override
+    public ResponseDTO<?> mobileLogin(LoginReq.MobileLoginDTO dto, HttpServletRequest hReq, HttpServletResponse hRes) {
+        return null;
+    }
+
     @Override
     public ResponseDTO<?> verity(){
 
@@ -1378,6 +1384,24 @@ public class UserServiceImpl extends ServiceBase implements UserSevice {
             ret = new ResponseDTO<>("N","조회완료",tmpRet);
 
             return ret;
+        });
+    }
+
+    @Override
+    public ResponseDTO<?> getUserP010_002(String teamCode) {
+        ClsUserInfo info = UserContext.get();
+        UserRepo repo = new UserRepo();
+        return execute(repo,()-> {
+            DbDto dbRet = null;
+
+            dbRet = repo.getUserP010_002(teamCode, info.getUserLang(), Util.getGUID(),
+                    info.getUserId(), info.getUserIpAddress(), info.getPgmId());
+
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getUserP010_002", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
         });
     }
 

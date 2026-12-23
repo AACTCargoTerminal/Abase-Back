@@ -10,7 +10,9 @@ import com.aact.infraservice.dto.ExcelDTO;
 import com.aact.infraservice.dto.WorkDTO;
 import com.aact.common.repo.WorkRepo;
 import com.aact.infraservice.service.WorkService;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
@@ -21,7 +23,9 @@ import org.apache.poi.util.Units;
 import org.apache.poi.xssf.usermodel.*;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.*;
 import java.math.BigDecimal;
@@ -83,7 +87,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         });
     }
     @Override
-    public ResponseDTO<?> getWorkL010_009(String date,BigDecimal userSid,BigDecimal seq) {
+    public ResponseDTO<?> getWorkL010_009(String date,BigDecimal userSid) {
         ClsUserInfo info = UserContext.get();
         WorkRepo repo = new WorkRepo();
 
@@ -91,7 +95,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             String yyyy = date.substring(0,4);
             String mon = date.substring(4,6);
             Integer day = Integer.parseInt(date.substring(6,8));
-            DbDto dbRet = repo.getWorkL010_009(yyyy,mon,userSid,Util.getStrChk(day),seq,info.getUserLang(), Util.getGUID(),
+            DbDto dbRet = repo.getWorkL010_009(yyyy,mon,userSid,Util.getStrChk(day),info.getUserLang(), Util.getGUID(),
                     info.getUserId(), info.getUserIpAddress(), info.getPgmId());
 
             if(dbRet.getErrFlag().equals("Y")){
@@ -179,7 +183,32 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                         throw new BizException("setWorkM010_014", calCount.getErrMsg());
                     }
 
-                    int count = Util.getInteger(calCount.getResult().get(0).get(0).get("CAL_COUNT"));
+                    try{
+                        ObjectMapper objectMapper = new ObjectMapper();
+
+                        List<MultipartFile> files = new ArrayList<>();
+
+                        String json = objectMapper
+                                .writerWithDefaultPrettyPrinter()
+                                .writeValueAsString(dto);
+
+                        MultipartFile file = new MockMultipartFile(
+                                "file",
+                                dto.date()+"_"+dto.teamCode()+"_"+dto.terminalCode()+".txt",
+                                "text/plain",
+                                json.getBytes(StandardCharsets.UTF_8)
+                        );
+
+                        files.add(file);
+
+                        ResponseDTO<?> saveRet = fileClientService.fileSave(files);
+                        if (saveRet.getErrFlag().equals("Y")) {
+                            throw new BizException("setWorkM010_014", "파일저장실패 : " + saveRet.getErrMsg());
+                        }
+
+                    }catch (Exception ex){
+                        throw new BizException("setWorkM010_014",ex.getMessage());
+                    }
 
                     for (WorkDTO.SaveUserDTO row : dto.userArray()) {
                         BigDecimal userSid = null;
@@ -294,7 +323,8 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                             }
                         }
 
-                        dbRet = repo.setWorkL010_012(yyyy, mon, userSid,info.getUserLang(), Util.getGUID(),
+                        dbRet = repo.setWorkL010_012(yyyy, mon, userSid,
+                                info.getUserLang(), Util.getGUID(),
                                 info.getUserId(), info.getUserIpAddress(), info.getPgmId());
                         if (dbRet.getErrFlag().equals("Y")) {
                             throw new BizException("setWorkL010_012", dbRet.getErrMsg());
@@ -934,21 +964,19 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         });
     }
     @Override
-    public ResponseDTO<?> setWorkM010_034(WorkDTO.HrReqSaveDTO dto) {
+    public ResponseDTO<?> setWorkM010_034(WorkDTO.HrDetailSaveDTO dto) {
         ClsUserInfo info = UserContext.get();
         WorkRepo repo = new WorkRepo();
         return execute(repo, () -> {
 
             DbDto dbRet = null;
-            for (WorkDTO.HrReqSaveRowDTO row : dto.reqArray()) {
 
-                dbRet = repo.setWorkM010_034(row.year(), row.mon(), row.day(), row.userSid(), row.seq(),dto.reqFlag(),info.getUserLang(), Util.getGUID(),
-                        info.getUserId(), info.getUserIpAddress(), info.getPgmId());
-                if (dbRet.getErrFlag().equals("Y")) {
-                    throw new BizException("setWorkM010_034", dbRet.getErrMsg());
-                }
-
-
+            dbRet = repo.setWorkM010_034(dto.yyyy(),dto.mon(),dto.day(),dto.userSid(),dto.seq(),dto.workTypeCode(),dto.otWorkTypeCode(),dto.capsStartTime(),dto.capsEndTime(),
+                    dto.reqStartTime(),dto.reqEndTime(),dto.addDay(),dto.remark(),dto.approveId(),dto.otApproveTime(),dto.addHour(),dto.nightHour(),dto.holiHour(),dto.holiDayAdd(),
+                    dto.holiday(),info.getUserLang(), Util.getGUID(),
+                    info.getUserId(), info.getUserIpAddress(), info.getPgmId());
+            if (dbRet.getErrFlag().equals("Y")) {
+                throw new BizException("setWorkM010_034", dbRet.getErrMsg());
             }
             return ResponseDTO.setSuc(dbRet);
         });
@@ -1279,7 +1307,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
             StringBuilder sql = new StringBuilder();
 
-            sql.append("SELECT TOD.YEAR, TOD.MON, TOD.USER_SID, TOD.DAY, TOD.SEQ, TCM.VALUE1_NUMBER ADD_DAY, TUM.USER_ID, ");
+            sql.append("SELECT TOD.YEAR, TOD.MON, TOD.USER_SID, TOD.DAY, TOD.SEQ, NVL(TOD.APPROVE_FLAG,'N') APPROVE_FLAG, TCM.VALUE1_NUMBER ADD_DAY, TUM.USER_ID, ");
             sql.append("RPAD(TCM.VALUE2_CHAR,4,'0') START_TIME, RPAD(TCM.VALUE3_CHAR,4,'0') END_TIME, VALUE4_CHAR HOLIDAY_FLAG, ");
             sql.append("ODR.CODE_CODE TEAM_CODE, ODR2.CODE_CODE TERMINAL_CODE ");
             sql.append("FROM THR_OT_DETAIL  TOD ");
@@ -1329,6 +1357,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 BigDecimal seq = Util.getDecimal(row.get("SEQ"));
                 String teamCode = Util.getStrChk(row.get("TEAM_CODE"));
                 String terminalCode = Util.getStrChk(row.get("TERMINAL_CODE"));
+                String approveFlag = Util.getStrChk(row.get("APPROVE_FLAG"));
 
                 long addDay = Util.getInteger(row.get("ADD_DAY"));
                 String holidayFlag = Util.getStrChk(row.get("HOLIDAY_FLAG"));
@@ -1655,7 +1684,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 }
 
                 //스케줄 확정
-                if(approveStartFlag && approveEndFlag){
+                if(approveStartFlag && approveEndFlag && approveFlag.equals("N")){
                     String auSql = " SELECT\tTUM.USER_ID " +
                             " FROM \tTCM_INTRA_USER_RELATION\tIUR\n" +
                             " JOIN\tTCM_USER_MASTER\tTUM\n" +
@@ -2130,7 +2159,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 cell.setCellValue(terminalCode);
 
                 row = copySheet.getRow(7);
-                cell = row.getCell(36, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
+                cell = row.getCell(37, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
                 cell.setCellValue("휴무일 : "+dto.getHoliDay());
 
                 for(int i = 0; i<headers.size();i++){
@@ -2148,6 +2177,8 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     String name = dto.getRows().get(i).getUserName();
                     String useHoliday = dto.getRows().get(i).getUseHoliDay();
                     String useAnn = dto.getRows().get(i).getUseAnn();
+                    String holiDayMinus = dto.getRows().get(i).getHoliDayMinus();
+                    String nextHoliDayMinus = dto.getRows().get(i).getNextHolidayMinus();
 
                     row = copySheet.getRow(10+i);
                     if(row==null){
@@ -2166,6 +2197,10 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     cell = row.getCell(35,Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
                     cell.setCellValue(useHoliday);
                     cell = row.getCell(36,Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
+                    cell.setCellValue(holiDayMinus);
+                    cell = row.getCell(37,Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
+                    cell.setCellValue(nextHoliDayMinus);
+                    cell = row.getCell(38,Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
                     cell.setCellValue(useAnn);
 
                     for(Map<String,Object> rowHeader : headers){
@@ -2223,36 +2258,16 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         });
     }
     @Override
-    public ResponseDTO<?> getWorkSch(String teamCode,String terminalCode,String toDate,String fromDate,String date,String type){
+    public ResponseDTO<?> getWorkSch(String teamCode,String terminalCode,String date,String type){
         ClsUserInfo info = UserContext.get();
         WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             DbDto dbRet = null;
-            ResponseDTO<byte[]> ret = fileClientService.fileRead("/IMG/TEMPLATE/WORK_SCH_FORM.xlsx");
-            if(ret.getErrFlag().equals("Y")){
-                throw new BizException("getWorkSch",ret.getErrMsg());
+            ResponseDTO<byte[]> ret = fileClientService.fileRead("/IMG/TEMPLATE/WORK_SCH_FORM.xlsx");//IMG/TEMPLATE/WORK_SCH_FORM.xlsx
+            if(ret.getErrFlag().equals("Y")) {
+                throw new BizException("getWorkSch", ret.getErrMsg());
             }
-            String toYYYY = "";
-            String toMON = "";
-            String toDAY = "";
-            String fromYYYY = "";
-            String fromMON = "";
-            String fromDAY = "";
-
-            if(!toDate.isEmpty()){
-                toYYYY = toDate.substring(0,4);
-                toMON = toDate.substring(4,6);
-                toDAY = toDate.substring(6,8);
-            }
-
-            if(!fromDate.isEmpty()){
-                fromYYYY = fromDate.substring(0,4);
-                fromMON = fromDate.substring(4,6);
-                fromDAY = fromDate.substring(6,8);
-            }
-
-            dbRet = repo.getWorkM010_008(toYYYY, toMON,toDAY,
-                    fromYYYY, fromMON,fromDAY,date,teamCode, terminalCode,type,info.getUserLang(), Util.getGUID(),
+            dbRet = repo.getWorkM010_008(date,teamCode, terminalCode,type,info.getUserLang(), Util.getGUID(),
                     info.getUserId(), info.getUserIpAddress(), info.getPgmId());
             if (dbRet.getErrFlag().equals("Y")) {
                 throw new BizException("getWorkM010_008", dbRet.getErrMsg());
@@ -2306,9 +2321,9 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
                         ClientAnchor anchor = helper.createClientAnchor();
 
-                        anchor.setCol1(34); // AI
+                        anchor.setCol1(36); // AI
                         anchor.setRow1(2);
-                        anchor.setCol2(36); // AJ
+                        anchor.setCol2(38); // AJ
                         anchor.setRow2(6);
 
                         anchor.setDx1(Units.toEMU(10));
@@ -2328,9 +2343,9 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
                         ClientAnchor anchor = helper.createClientAnchor();
 
-                        anchor.setCol1(36); // AK
+                        anchor.setCol1(38); // AK
                         anchor.setRow1(2);
-                        anchor.setCol2(38); // AL
+                        anchor.setCol2(40); // AL
                         anchor.setRow2(6);
 
                         anchor.setDx1(Units.toEMU(10));
@@ -2346,7 +2361,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     long holiCount = dto.getHeaders().stream().filter(v->!v.getHolidayCode().isEmpty()).count();
 
                     row = copySheet.getRow(6);
-                    cell = row.getCell(35);
+                    cell = row.getCell(37);
                     cell.setCellValue("휴무일 : "+holiCount);
 
                     int idx = 2;
@@ -2389,11 +2404,15 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                             }
                         }
 
-                        cell = row.getCell(34);
+                        cell = row.getCell(33);
                         cell.setCellValue(holiCount);
-                        cell = row.getCell(35);
+                        cell = row.getCell(34);
                         cell.setCellValue(rowDto.getRows().get(i).getUseHoliDay());
                         cell = row.getCell(36);
+                        cell.setCellValue(rowDto.getRows().get(i).getHoliDayMinus());
+                        cell = row.getCell(37);
+                        cell.setCellValue(rowDto.getRows().get(i).getNextHolidayMinus());
+                        cell = row.getCell(38);
                         cell.setCellValue(rowDto.getRows().get(i).getUseAnn());
                         
                         //행증가
@@ -2434,7 +2453,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         });
     }
     @Override
-    public ResponseDTO<?> getWorkTime(String teamCode,String terminalCode,String toDate,String fromDate,String date,String userName) {
+    public ResponseDTO<?> getWorkTime(String teamCode,String terminalCode,String date,String userName,String type) {
         ClsUserInfo info = UserContext.get();
         WorkRepo repo = new WorkRepo();
         DateTimeFormatter inputFormat =
@@ -2451,13 +2470,12 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("getWorkTime", ret.getErrMsg());
             }
 
-            dbRet = repo.getWorkM010_009(toDate,
-                    fromDate,date, teamCode, terminalCode, userName,info.getUserLang(), Util.getGUID(),
+            dbRet = repo.getWorkM010_009(date, teamCode, terminalCode, userName,info.getUserLang(), Util.getGUID(),
                     info.getUserId(), info.getUserIpAddress(), info.getPgmId());
             if (dbRet.getErrFlag().equals("Y")) {
                 throw new BizException("getWorkM010_009", dbRet.getErrMsg());
             }
-            List<ExcelDTO.DailyDTO> convData  = convDailyData(dbRet,date.isEmpty());
+            List<ExcelDTO.DailyDTO> convData  = convDailyData(dbRet,type.equals("DAY"));
 
             ResponseDTO<List<Map<String, Object>>> res = clientService.get(ClientName.SYS,uriBuilder -> uriBuilder
                     .path("/sys/getBaseOds")
@@ -2516,7 +2534,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     );
                     srcWorkbook.setSheetName(
                             srcWorkbook.getSheetIndex(copySheet),
-                            dto.getDate()+"_"+dto.getTeamName()+"_"+dto.getTerminalCode()
+                            dto.getDate()+"_"+dto.getTeamName()+"_"+dto.getTerminalCode()+(type.equals("DAY")?"":"_"+dto.getUserName())
                     );
 
                     //제목
@@ -2549,7 +2567,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
                     row = copySheet.getRow(4);
                     cell = row.getCell(0,Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
-                    if(date.isEmpty()){
+                    if(type.equals("DAY")){
                         LocalDate localDate = LocalDate.parse(dto.getDate(), inputFormat);
                         cell.setCellValue(localDate.format(outputFormat));
                     }else{
@@ -2884,7 +2902,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         });
     }
     @Override
-    public ResponseDTO<?> getWorkDetail(String teamCode,String terminalCode,String toDate,String fromDate,String date){
+    public ResponseDTO<?> getWorkDetail(String teamCode,String terminalCode,String date){
         ClsUserInfo info = UserContext.get();
         WorkRepo repo = new WorkRepo();
 
@@ -2915,8 +2933,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 throw new BizException("getWorkDetail", res2.getErrMsg());
             }
 
-            dbRet = repo.getWorkM010_010(toDate,
-                    fromDate,date, teamCode, terminalCode,info.getUserLang(), Util.getGUID(),
+            dbRet = repo.getWorkM010_010(date, teamCode, terminalCode,info.getUserLang(), Util.getGUID(),
                     info.getUserId(), info.getUserIpAddress(), info.getPgmId());
             if (dbRet.getErrFlag().equals("Y")) {
                 throw new BizException("getWorkDetail", dbRet.getErrMsg());
@@ -2924,48 +2941,178 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
             if(!date.isEmpty()){
 
-                YearMonth ym = YearMonth.parse(
-                        date,
-                        DateTimeFormatter.ofPattern("yyyyMM")
-                );
+                String sql = """
+                        SELECT  COUNT(*)    S_RECORD_COUNT
+                        FROM    TCM_CALENDAR_MASTER
+                        WHERE   YYYYMM  =   '[$1]'
+                        AND     USABLE_FLAG =   'Y'
+                        """;
+                sql = sql.replace("[$1]",date);
+                dbRetSum = repo.callSql(sql);
+                if (dbRetSum.getErrFlag().equals("Y")) {
+                    throw new BizException("getWorkDetail", dbRetSum.getErrMsg());
+                }
 
-                String prevMonth = ym.minusMonths(1)
-                        .format(DateTimeFormatter.ofPattern("yyyyMM"));
+                int count = Util.getInteger(dbRetSum.getResult().get(0).get(0).get("S_RECORD_COUNT"));
 
-                StringBuilder sql = new StringBuilder();
+                sql = """
+                                SELECT  SUM(T.SUM_ADD_HOUR) SUM_ADD_HOUR
+                                    ,   SUM(T.SUM_NIGHT_HOUR) SUM_NIGHT_HOUR
+                                    ,   SUM(T.SUM_HOLIDAY_HOUR) SUM_HOLIDAY_HOUR
+                                    ,   T.TEAM_CODE
+                                    ,   SYS_FUNCTION.FCM_GET_CODE_NAME_BY_AK1(
+                                            'HRPAT', T.TEAM_CODE, 'KOR'
+                                        ) TEAM_NAME
+                                    ,   T.YYYYMM
+                                FROM (
+                                    SELECT  SUM(NVL(TOT.ADD_WORK_HOUR, 0)) SUM_ADD_HOUR
+                                        ,   SUM(NVL(TOT.NIGHT_WORK_HOUR, 0)) SUM_NIGHT_HOUR
+                                        ,   SUM(
+                                                NVL(TOT.HOLIDAY_WORK_HOUR, 0)
+                                                + NVL(TOT.HOLIDAY_ADD_HOUR, 0)
+                                            ) SUM_HOLIDAY_HOUR
+                                        ,   ODR.CODE_CODE TEAM_CODE
+                                        ,   TOD.YEAR || TOD.MON YYYYMM
+                                    FROM THR_OT_DETAIL TOD
+                                    JOIN THR_OT_TIME TOT
+                                      ON TOD.YEAR = TOT.YEAR
+                                     AND TOD.MON = TOT.MON
+                                     AND TOD.DAY = TOT.DAY
+                                     AND TOD.USER_SID = TOT.USER_SID
+                                     AND TOD.SEQ = TOT.SEQ
+                                     AND TOT.USABLE_FLAG = 'Y'
+                                    JOIN THR_OT_DETAIL_REF ODR
+                                      ON TOD.YEAR = ODR.YEAR
+                                     AND TOD.MON = ODR.MON
+                                     AND ODR.DAY = (
+                                                        SELECT	MAX(TO_NUMBER(DAY))
+                                                        FROM	THR_OT_DETAIL
+                                                        WHERE	YEAR	=	TOD.YEAR
+                                                        AND		MON		=	TOD.MON
+                                                        AND		USER_SID	=	TOD.USER_SID
+                                                        AND		NVL(APPROVE_FLAG,'N') = 'Y'
+                                                        AND		USABLE_FLAG	=	'Y'
+                                                      )
+                                     AND TOD.USER_SID = ODR.USER_SID
+                                     AND TOD.SEQ = ODR.SEQ
+                                     AND ODR.USABLE_FLAG = 'Y'
+                                     AND ODR.CLASS_CODE = 'HRPAT'
+                                    JOIN TCM_CODE_MASTER TCM
+                                      ON TCM.CODE_CODE = TOD.DETAIL_STATUS
+                                     AND TCM.USABLE_FLAG = 'Y'
+                                     AND TCM.CLASS_CODE = 'HRREQ'
+                                    WHERE TOD.USABLE_FLAG = 'Y'
+                                      AND TOD.YEAR || TOD.MON IN (
+                                            '[$2]',
+                                            TO_CHAR(
+                                                ADD_MONTHS(TO_DATE('[$2]', 'YYYYMM'), -1),
+                                                'YYYYMM'
+                                            )
+                                       )
+                                      AND TCM.VALUE6_CHAR = 'SCH_COM'
+                                    GROUP BY ODR.CODE_CODE, TOD.YEAR, TOD.MON
+                            
+                                    UNION ALL
+                            
+                                    SELECT  0 SUM_ADD_HOUR
+                                        ,   0 SUM_NIGHT_HOUR
+                                        ,   SUM(
+                                                CASE
+                                                    WHEN TOM.YEAR || TOM.MON = '[$2]'
+                                                    THEN NVL(TOM.HOLIDAY_MINUS, 0) * 8
+                                                    ELSE NVL(TOM.NEXT_HOLIDAY_MINUS, 0) * 8
+                                                END
+                                            ) SUM_HOLIDAY_HOUR
+                                        ,   ODR.CODE_CODE TEAM_CODE
+                                        ,   '[$2]' YYYYMM
+                                    FROM THR_OT_MASTER TOM
+                                    JOIN THR_OT_DETAIL_REF ODR
+                                      ON TOM.YEAR = ODR.YEAR
+                                     AND TOM.MON = ODR.MON
+                                     AND TOM.USER_SID = ODR.USER_SID
+                                     AND ODR.DAY = (
+                                                        SELECT	MAX(TO_NUMBER(DAY))
+                                                        FROM	THR_OT_DETAIL
+                                                        WHERE	YEAR	=	TOM.YEAR
+                                                        AND		MON		=	TOM.MON
+                                                        AND		USER_SID	=	TOM.USER_SID
+                                                        AND		NVL(APPROVE_FLAG,'N') = 'Y'
+                                                        AND		USABLE_FLAG	=	'Y'
+                                                      )
+                                     AND ODR.SEQ = 0
+                                     AND ODR.USABLE_FLAG = 'Y'
+                                     AND ODR.CLASS_CODE = 'HRPAT'
+                                    WHERE TOM.USABLE_FLAG = 'Y'
+                                      AND TOM.YEAR || TOM.MON IN (
+                                            '[$2]',
+                                            TO_CHAR(
+                                                ADD_MONTHS(TO_DATE('[$2]', 'YYYYMM'), -1),
+                                                'YYYYMM'
+                                            )
+                                       )
+                                    GROUP BY ODR.CODE_CODE
+                                    
+                                    UNION ALL
+                            
+                                    SELECT  0 SUM_ADD_HOUR
+                                        ,   0 SUM_NIGHT_HOUR
+                                        ,   SUM(
+                                                CASE
+                                                    WHEN TOM.YEAR || TOM.MON = TO_CHAR(
+                                                        ADD_MONTHS(TO_DATE('[$2]', 'YYYYMM'), -1),
+                                                        'YYYYMM'
+                                                    )
+                                                    THEN NVL(TOM.HOLIDAY_MINUS, 0) * 8
+                                                    ELSE NVL(TOM.NEXT_HOLIDAY_MINUS, 0) * 8
+                                                END
+                                            ) SUM_HOLIDAY_HOUR
+                                        ,   ODR.CODE_CODE TEAM_CODE
+                                        ,   TO_CHAR(
+                                                        ADD_MONTHS(TO_DATE('[$2]', 'YYYYMM'), -1),
+                                                        'YYYYMM'
+                                                    ) YYYYMM
+                                    FROM THR_OT_MASTER TOM
+                                    JOIN THR_OT_DETAIL_REF ODR
+                                      ON TOM.YEAR = ODR.YEAR
+                                     AND TOM.MON = ODR.MON
+                                     AND TOM.USER_SID = ODR.USER_SID
+                                     AND ODR.DAY = (
+                                                        SELECT	MAX(TO_NUMBER(DAY))
+                                                        FROM	THR_OT_DETAIL
+                                                        WHERE	YEAR	=	TOM.YEAR
+                                                        AND		MON		=	TOM.MON
+                                                        AND		USER_SID	=	TOM.USER_SID
+                                                        AND		NVL(APPROVE_FLAG,'N') = 'Y'
+                                                        AND		USABLE_FLAG	=	'Y'
+                                                      )
+                                     AND ODR.SEQ = 0
+                                     AND ODR.USABLE_FLAG = 'Y'
+                                     AND ODR.CLASS_CODE = 'HRPAT'
+                                    WHERE TOM.USABLE_FLAG = 'Y'
+                                      AND TOM.YEAR || TOM.MON IN (
+                                            TO_CHAR(
+                                                ADD_MONTHS(TO_DATE('[$2]', 'YYYYMM'), -1),
+                                                'YYYYMM'
+                                            ),
+                                            TO_CHAR(
+                                                ADD_MONTHS(TO_DATE('[$2]', 'YYYYMM'), -2),
+                                                'YYYYMM'
+                                            )
+                                       )
+                                    GROUP BY ODR.CODE_CODE
+                                ) T
+                                WHERE   (
+                                        T.SUM_ADD_HOUR != 0
+                                        OR  T.SUM_NIGHT_HOUR    !=  0
+                                        OR  T.SUM_HOLIDAY_HOUR  !=  0
+                                )
+                                GROUP BY T.TEAM_CODE, T.YYYYMM
+                                """;
 
-                sql.append("SELECT SUM(TOT.ADD_WORK_HOUR) SUM_ADD_HOUR ");
-                sql.append("     , SUM(TOT.NIGHT_WORK_HOUR) SUM_NIGHT_HOUR ");
-                sql.append("     , SUM(TOT.HOLIDAY_WORK_HOUR + TOT.HOLIDAY_ADD_HOUR) SUM_HOLIDAY_HOUR ");
-                sql.append("     , ODR.CODE_CODE TEAM_CODE ");
-                sql.append("     , SYS_FUNCTION.FCM_GET_CODE_NAME_BY_AK1('HRPAT', ODR.CODE_CODE, 'KOR') TEAM_NAME ");
-                sql.append("     , TOD.YEAR||TOD.MON    YYYYMM ");
-                sql.append("FROM THR_OT_DETAIL TOD ");
-                sql.append("JOIN THR_OT_TIME TOT ");
-                sql.append("  ON TOD.YEAR = TOT.YEAR ");
-                sql.append(" AND TOD.MON = TOT.MON ");
-                sql.append(" AND TOD.DAY = TOT.DAY ");
-                sql.append(" AND TOD.USER_SID = TOT.USER_SID ");
-                sql.append(" AND TOD.SEQ = TOT.SEQ ");
-                sql.append(" AND TOT.USABLE_FLAG = 'Y' ");
-                sql.append("JOIN THR_OT_DETAIL_REF ODR ");
-                sql.append("  ON TOD.YEAR = ODR.YEAR ");
-                sql.append(" AND TOD.MON = ODR.MON ");
-                sql.append(" AND TOD.DAY = ODR.DAY ");
-                sql.append(" AND TOD.USER_SID = ODR.USER_SID ");
-                sql.append(" AND TOD.SEQ = ODR.SEQ ");
-                sql.append(" AND ODR.USABLE_FLAG = 'Y' ");
-                sql.append(" AND ODR.CLASS_CODE = 'HRPAT' ");
-                sql.append("JOIN TCM_CODE_MASTER TCM ");
-                sql.append("  ON TCM.CODE_CODE = TOD.DETAIL_STATUS ");
-                sql.append(" AND TCM.USABLE_FLAG = 'Y' ");
-                sql.append(" AND TCM.CLASS_CODE = 'HRREQ' ");
-                sql.append("WHERE TOD.USABLE_FLAG = 'Y' ");
-                sql.append("  AND TOD.YEAR || TOD.MON IN ('").append(date).append("','").append(prevMonth).append("') ");
-                sql.append("  AND TCM.VALUE6_CHAR = 'SCH_COM' ");
-                sql.append("GROUP BY ODR.CODE_CODE, TOD.YEAR, TOD.MON ");
+                sql = sql.replace("[$1]",String.valueOf(count));
+                sql = sql.replace("[$2]",date);
 
-                dbRetSum = repo.callSql(sql.toString());
+                dbRetSum = repo.callSql(sql);
                 if (dbRetSum.getErrFlag().equals("Y")) {
                     throw new BizException("getWorkDetail", dbRetSum.getErrMsg());
                 }
@@ -3207,7 +3354,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     int rowSize = dto.getRowList().size();
 
                     int cellSize = dto.getRowList().stream()
-                            .mapToInt(v -> v.getCellList() == null ? 0 : v.getCellList().size())
+                            .mapToInt(v -> (v.getCellList() == null ? 0 : v.getCellList().size())+v.getHoliMinusCount())
                             .sum();
 
                     int selectIdx = 4;
@@ -3261,25 +3408,38 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
 
                             ExcelDTO.DetailCellDTO cellRow = rowList.getCellList().get(j);
 
-                            String day = String.format("%02d", Integer.parseInt(cellRow.getDay()));
                             cell = row.getCell(2, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
-                            cell.setCellValue(dto.getYyyy()+"-"+dto.getMon()+"-"+day+" "+cellRow.getWeekDay());
-                            if(cellRow.getSchStart().isEmpty()&&cellRow.getSchEnd().isEmpty()){
-                                cell = row.getCell(3, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
+                            cell.setCellValue(cellRow.getWeekDay());
+
+                            if(cellRow.getDay().equals("99")){
+                                cell = row.getCell(2, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
                                 cell.setCellValue(cellRow.getWorkTypeName());
                                 copySheet.addMergedRegion(
                                         new CellRangeAddress(
                                                 rowIdx,
                                                 rowIdx,
-                                                3, // B열
-                                                4
+                                                2, // B열
+                                                6
                                         )
                                 );
                             }else{
-                                cell = row.getCell(3, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
-                                cell.setCellValue(Util.formatTime_HHmm(cellRow.getSchStart()));
-                                cell = row.getCell(4, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
-                                cell.setCellValue(Util.formatTime_HHmm(cellRow.getSchEnd()));
+                                if(cellRow.getSchStart().isEmpty()&&cellRow.getSchEnd().isEmpty()){
+                                    cell = row.getCell(3, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
+                                    cell.setCellValue(cellRow.getWorkTypeName());
+                                    copySheet.addMergedRegion(
+                                            new CellRangeAddress(
+                                                    rowIdx,
+                                                    rowIdx,
+                                                    3, // B열
+                                                    4
+                                            )
+                                    );
+                                }else{
+                                    cell = row.getCell(3, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
+                                    cell.setCellValue(Util.formatTime_HHmm(cellRow.getSchStart()));
+                                    cell = row.getCell(4, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
+                                    cell.setCellValue(Util.formatTime_HHmm(cellRow.getSchEnd()));
+                                }
                             }
 
                             cell = row.getCell(5, Row.MissingCellPolicy.CREATE_NULL_AS_BLANK);
@@ -3296,6 +3456,29 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                             cell.setCellValue(cellRow.getHoliAddHour());
 
                             sumRowIdx++;
+                        }
+
+                        if(rowList.getHoliMinusCount()>0){
+                            row = copySheet.createRow(sumRowIdx);
+                            copyRowStyleFast(copySheet,selectIdx, sumRowIdx);
+                            copySheet.addMergedRegion(
+                                    new CellRangeAddress(
+                                            sumRowIdx,
+                                            sumRowIdx,
+                                            2, // B열
+                                            6
+                                    )
+                            );
+                            cell = row.getCell(
+                                    2,
+                                    Row.MissingCellPolicy.CREATE_NULL_AS_BLANK
+                            );
+                            cell.setCellValue(dto.getMon()+"월 미사용 휴무");
+                            cell = row.getCell(
+                                    9,
+                                    Row.MissingCellPolicy.CREATE_NULL_AS_BLANK
+                            );
+                            cell.setCellValue(rowList.getHoliMinusCount()*8);
                         }
 
                         if(i==dto.getRowList().size()-1){
@@ -4422,13 +4605,13 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
     }
 
     @Override
-    public ResponseDTO<?> getWorkL010_033(String monFlag, String startDate, String endDate, String teamCode, String terminalCode, String userName, String filter) {
+    public ResponseDTO<?> getWorkL010_033( String startDate, String teamCode, String terminalCode, String userName, String filter) {
         ClsUserInfo info = UserContext.get();
         WorkRepo repo = new WorkRepo();
         return execute(repo,()->{
             ResponseDTO<?> ret = null;
 
-            DbDto dbRet = repo.getWorkL010_033(monFlag,startDate,endDate,teamCode,terminalCode,userName,filter
+            DbDto dbRet = repo.getWorkL010_033(startDate,teamCode,terminalCode,userName,filter
                     ,info.getUserLang(), Util.getGUID(), info.getUserId(), info.getUserIpAddress(), info.getPgmId());
 
             if(dbRet.getErrFlag().equals("Y")){
@@ -4485,6 +4668,21 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
             }
 
 
+            return ResponseDTO.setSuc(dbDto);
+        });
+    }
+
+    @Override
+    public ResponseDTO<?> setWorkL010_042(WorkDTO.HrSchSave dto) {
+        ClsUserInfo info = UserContext.get();
+        WorkRepo repo = new WorkRepo();
+        return execute(repo,()->{
+            DbDto dbDto = null;
+            dbDto = repo.setWorkL010_042(dto.year(),dto.mon(),dto.userSid()
+                    ,info.getUserLang(),Util.getGUID(),info.getUserId(),info.getUserIpAddress(),info.getPgmId());
+            if(dbDto.getErrFlag().equals("Y")){
+                throw new BizException("setWorkL010_042",dbDto.getErrMsg());
+            }
             return ResponseDTO.setSuc(dbDto);
         });
     }
@@ -5839,6 +6037,8 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 rowTmp.setUserId(Util.getStrChk(row.get("USER_ID")));
                 rowTmp.setUseAnn(Util.getStrChk(row.get("ANN_DAY")));
                 rowTmp.setUseHoliDay(Util.getStrChk(row.get("HOLIDAY_USE")));
+                rowTmp.setHoliDayMinus(Util.getStrChk(row.get("HOLIDAY_MINUS_NOW")));
+                rowTmp.setNextHolidayMinus(Util.getStrChk(row.get("NEXT_HOLIDAY_MINUS")));
                 rowTmp.setCells(new ArrayList<>());
                 ret.getRows().add(rowTmp);
             }
@@ -5891,9 +6091,19 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 ).findFirst().orElse(null);
 
                 if(filterRowDto == null){
+                    WorkRepo repo = new WorkRepo();
+
+                    DbDto dbRet = repo.callSql("SELECT NVL(HOLIDAY_MINUS,0) FROM THR_OT_MASTER WHERE YEAR = '"+Util.getStrChk(row.get("YEAR"))+"' AND MON = '"
+                            +Util.getStrChk(row.get("MON"))+"' AND USER_SID = "+Util.getStrChk(row.get("USER_SID"))+" AND USABLE_FLAG = 'Y'");
+
+                    if(dbRet.getErrFlag().equals("Y")){
+                        throw new BizException("convDetailData", dbRet.getErrMsg());
+                    }
+
                     filterRowDto  = new ExcelDTO.DetailRowDTO();
                     filterRowDto.setUserSid(Util.getStrChk(row.get("USER_SID")));
                     filterRowDto.setUserName(Util.getStrChk(row.get("USER_NAME")));
+                    filterRowDto.setHoliMinusCount(Util.getInteger(dbRet.getResult().get(0).get(0).get("HOLIDAY_MINUS")));
                     filterRowDto.setCellList(new ArrayList<>());
                     filterDto.getRowList().add(filterRowDto);
                 }
@@ -5906,7 +6116,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 if(filterCellDto == null){
                     filterCellDto   =   new ExcelDTO.DetailCellDTO();
                     filterCellDto.setSeq(Util.getStrChk(row.get("SEQ")));
-                    filterCellDto.setWeekDay(Util.getStrChk(row.get("WEEK_DAY")));
+                    filterCellDto.setWeekDay(Util.getStrChk(row.get("DETAIL_DATE"))+" "+Util.getStrChk(row.get("WEEK_DAY")));
                     filterCellDto.setDay(Util.getStrChk(row.get("DAY")));
                     filterCellDto.setWorkTypeName(Util.getStrChk(row.get("CODE_NAME")));
                     filterCellDto.setSchStart(Util.getStrChk(row.get("REQ_START_TIME")));
@@ -5966,6 +6176,7 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                 ExcelDTO.DailyDTO filterDto = ret.stream()
                         .filter(v ->
                                 targetDate.equals(v.getDate())
+                                        && (flag?true:v.getUserSid().compareTo(Util.getDecimal(row.get("USER_SID")))==0)
                                         && Util.getStrChk(row.get("TERMINAL_CODE")).equals(v.getTerminalCode())
                                         && Util.getStrChk(row.get("TEAM_CODE")).equals(v.getTeamCode())
                         )
@@ -5978,11 +6189,13 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     filterDto.setTeamCode(Util.getStrChk(row.get("TEAM_CODE")));
                     filterDto.setTeamName(Util.getStrChk(row.get("TEAM_NAME")));
                     filterDto.setTerminalCode(Util.getStrChk(row.get("TERMINAL_CODE")));
+                    filterDto.setUserSid(Util.getDecimal(row.get("USER_SID")));
+                    filterDto.setUserName(Util.getStrChk(row.get("USER_NAME")));
 
                     filterDto.setRowList(new ArrayList<>());
 
                     Map<String,Object> tmpDbRow = tmpTable2.stream().filter((v)->
-                                v.get("REQ_DATE").equals(targetDate)
+                            (flag?v.get("REQ_DATE").equals(targetDate):(Util.getStrChk(v.get("YEAR"))+Util.getStrChk(v.get("MON"))).equals(targetDate))
                             &&  v.get("TEAM_CODE").equals(Util.getStrChk(row.get("TEAM_CODE")))
                                         &&  v.get("TERMINAL_CODE").equals(Util.getStrChk(row.get("TERMINAL_CODE")))
                             ).findFirst().orElse(null);
@@ -6086,12 +6299,14 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                     byte[] approveUser = (byte[])row.get("CLOSE_SIGN");
                     List<ExcelDTO.SchRowDTO> tmpRow = new ArrayList<>();
                     ExcelDTO.SchRowDTO tmpRowDto = new ExcelDTO.SchRowDTO(Util.getStrChk(row.get("USER_SID")),Util.getStrChk(row.get("USER_NAME")),""
-                            ,Util.getStrChk(row.get("HOLIDAY_USE")),Util.getStrChk(row.get("ANN_DAY")),new ArrayList<>());
+                            ,Util.getStrChk(row.get("HOLIDAY_USE")),Util.getStrChk(row.get("ANN_DAY")),Util.getStrChk(row.get("HOLIDAY_MINUS")),
+                            Util.getStrChk(row.get("NEXT_HOLIDAY_MINUS")),new ArrayList<>());
                     tmpRow.add(tmpRowDto);
                     tmpFilter = new ExcelDTO.SchDTO(Util.getStrChk(row.get("YEAR"))
                             ,Util.getStrChk(row.get("MON"))
                             ,Util.getStrChk(row.get("TEAM_CODE")),Util.getStrChk(row.get("TEAM_NAME")),Util.getStrChk(row.get("TERMINAL_CODE"))
-                            ,createUser,approveUser,Util.getStrChk(holiday),tmpRow);
+                            ,createUser,approveUser,Util.getStrChk(holiday),
+                            tmpRow);
                     ret.add(tmpFilter);
                 }else{
                     if(tmpFilter.getApproveUser()==null||tmpFilter.getApproveUser().length==0){
@@ -6101,7 +6316,8 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
                             .findFirst().orElse(null);
                     if(rowFilter == null){
                         ExcelDTO.SchRowDTO tmpRowDto = new ExcelDTO.SchRowDTO(Util.getStrChk(row.get("USER_SID")),Util.getStrChk(row.get("USER_NAME")),""
-                                ,Util.getStrChk(row.get("HOLIDAY_USE")),Util.getStrChk(row.get("ANN_DAY")),new ArrayList<>());
+                                ,Util.getStrChk(row.get("HOLIDAY_USE")),Util.getStrChk(row.get("ANN_DAY")),Util.getStrChk(row.get("HOLIDAY_MINUS")),
+                                Util.getStrChk(row.get("NEXT_HOLIDAY_MINUS")),new ArrayList<>());
                         tmpFilter.getRows().add(tmpRowDto);
                     }
                 }

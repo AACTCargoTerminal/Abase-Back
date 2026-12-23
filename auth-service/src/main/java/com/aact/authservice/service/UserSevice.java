@@ -22,6 +22,15 @@ public interface UserSevice {
     ResponseDTO<?> login(LoginReq.LoginDTO dto, HttpServletRequest hReq, HttpServletResponse hRes);
 
     /**
+     * 어플 로그입
+     * @param dto 로그인 객체
+     * @param hReq  req정보
+     * @param hRes res정보
+     * @return
+     */
+    ResponseDTO<?> mobileLogin(LoginReq.MobileLoginDTO dto, HttpServletRequest hReq, HttpServletResponse hRes);
+
+    /**
      * 웹에서 5분마다 주기적으로 정상세션인지 확인용도 HttpFilter에서 점검함
      * @return
      */
@@ -150,4 +159,11 @@ public interface UserSevice {
      * @return
      */
     ResponseDTO<?> getUserM010_004(BigDecimal userSid,String type);
+
+    /**
+     * HR관련 유저 팀장가져오기
+     * @param teamCode  HRTAU taemCode
+     * @return
+     */
+    ResponseDTO<?>  getUserP010_002(String teamCode);
 }

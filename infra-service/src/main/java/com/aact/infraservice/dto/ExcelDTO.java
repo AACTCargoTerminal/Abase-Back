@@ -57,6 +57,8 @@ public class ExcelDTO {
         private String userId;
         private String useHoliDay;
         private String useAnn;
+        private String holiDayMinus;
+        private String nextHolidayMinus;
 
         private List<SchCellDTO> cells;
     }
@@ -82,6 +84,8 @@ public class ExcelDTO {
         private String terminalCode;
         private String teamName;
         private String teamCode;
+        private BigDecimal userSid;
+        private String userName;
         private byte[] approveSign;
         private String approveName;
         private double sumAddHour;
@@ -155,6 +159,7 @@ public class ExcelDTO {
 
         private String userSid;
         private String userName;
+        private int holiMinusCount;
         private double sumAddHour;
         private double sumNightHour;
         private double sumHoliHour;

@@ -30,10 +30,9 @@ public interface WorkService {
      * 인사팀 관리페이지 상세테이블 조회
      * @param date 날짜 YYYYMMDD
      * @param userSid 유저테이블 키값
-     * @param seq 스케줄 순번
      * @return
      */
-    ResponseDTO<?> getWorkL010_009(String date, BigDecimal userSid, BigDecimal seq);
+    ResponseDTO<?> getWorkL010_009(String date, BigDecimal userSid);
 
     /**
      * 인사팀 관리페이지 검토취소 용도
@@ -180,7 +179,7 @@ public interface WorkService {
      * @param dto 수락 필요 객체
      * @return
      */
-    ResponseDTO<?> setWorkM010_034(WorkDTO.HrReqSaveDTO dto);
+    ResponseDTO<?> setWorkM010_034(WorkDTO.HrDetailSaveDTO dto);
 
     /**
      * 인사팀 검토완료 용도
@@ -244,36 +243,31 @@ public interface WorkService {
      * 인사팀 예정, 확정스케줄 엑셀로 추출
      * @param teamCode 공통코드 HRPAT
      * @param terminalCode 터미널코드 TRMCD
-     * @param toDate 시작날짜 YYYYMMDD 일간 조회용
-     * @param fromDate 종료날짜 YYYYMMDD 일간 조회용
      * @param date 날짜 YYYYMM 월간 조회용
      * @param type 예정, 확정 구분용도
      * @return
      */
-    ResponseDTO<?> getWorkSch(String teamCode,String terminalCode,String toDate,String fromDate,String date,String type);
+    ResponseDTO<?> getWorkSch(String teamCode,String terminalCode,String date,String type);
 
     /**
      * 근무 스케줄 세부내역 엑셀로 추출
      * @param teamCode 공통코드 HRPAT
      * @param terminalCode 공통코드 TRMCD
-     * @param toDate 시작날짜 YYYYMMDD 일간 조회용
-     * @param fromDate 종료날짜 YYYYMMDD 일간 조회용
      * @param date 날짜 YYYYMM 월간 조회용
      * @return
      */
-    ResponseDTO<?> getWorkDetail(String teamCode,String terminalCode,String toDate,String fromDate,String date);
+    ResponseDTO<?> getWorkDetail(String teamCode,String terminalCode,String date);
 
     /**
      * OT 신청서 엑셀 추출용도
      * @param teamCode 공통코드 HRPAT
      * @param terminalCode 공통코드 TRMCD
-     * @param toDate 시작날짜 YYYYMMDD 일간 조회용
-     * @param fromDate 종료날짜 YYYYMMDD 일간 조회용
      * @param date 날짜 YYYYMM 월간 조회용
      * @param userName 유저명
+     * @param type 일별,월별 구분
      * @return
      */
-    ResponseDTO<?> getWorkTime(String teamCode,String terminalCode,String toDate,String fromDate,String date,String userName);
+    ResponseDTO<?> getWorkTime(String teamCode,String terminalCode,String date,String userName,String type);
 
     /**
      * 심야교통비 신청서 목록 조회
@@ -346,16 +340,14 @@ public interface WorkService {
 
     /**
      * 심야교통비 인사팀 목록 조회
-     * @param monFlag   날짜 YYYYMM 으로 할지 YYYYMMDD-YYYYMMDD로 할찌 선택 N startDate만 YYYYMM
-     * @param startDate 날짜  YYYYMM OR YYYYMMDD
-     * @param endDate 날짜  YYYYMM OR YYYYMMDD
+     * @param startDate 날짜  YYYYMM
      * @param teamCode  HRPAT   팀코드
      * @param terminalCode   TRMCD   터미널코드
      * @param userName  USER_NAME 근무자명
      * @param filter 빈값이면 팀장 확정한거 전체 A면 팀장 확정하고 검토완료안한것만 B면 팀장 확정하고 검토완료 한것
      * @return
      */
-    ResponseDTO<?> getWorkL010_033(String monFlag,String startDate,String endDate,String teamCode,String terminalCode,String userName,String filter);
+    ResponseDTO<?> getWorkL010_033(String startDate,String teamCode,String terminalCode,String userName,String filter);
 
     /**
      * 타입에 따른 승인자 처리
@@ -376,4 +368,11 @@ public interface WorkService {
      * @return
      */
     ResponseDTO<?> getOrgExcel();
+
+    /**
+     * 인사팀 휴일고정 취소
+     * @param dto   년,월,사용자SID 값
+     * @return
+     */
+    ResponseDTO<?> setWorkL010_042(WorkDTO.HrSchSave dto);
 }
