@@ -75,8 +75,8 @@ public class WorkServiceImpl extends ServiceBase implements WorkService {
         WorkRepo repo = new WorkRepo();
 
         return execute(repo, () -> {
-            DbDto dbRet = repo.getWorkL010_008(dto.type(),dto.reqFlag(),dto.deptCode(),dto.terminalCode(),dto.toDate(),dto.fromDate(),dto.date(),dto.userName(),
-                    dto.otFlag(),info.getUserLang(), Util.getGUID(),
+            DbDto dbRet = repo.getWorkL010_008(dto.type(),dto.reqFlag(),dto.deptCode(),dto.terminalCode(),dto.date(),dto.userName(),
+                    info.getUserLang(), Util.getGUID(),
                     info.getUserId(), info.getUserIpAddress(), info.getPgmId());
 
             if(dbRet.getErrFlag().equals("Y")){
