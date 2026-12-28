@@ -117,7 +117,7 @@ public class WorkRepo extends BizBase {
 
     }
 
-    public DbDto getWorkL010_008(String type,String reqFlag,String deptCode,String terminalCode,String toDate,String fromDate,String date,String userName,String otFlag,
+    public DbDto getWorkL010_008(String type,String reqFlag,String deptCode,String terminalCode,String date,String userName,
                                  String langCode, String guid, String userId, String ipAddr, String pgmId) {
 
         List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
@@ -128,7 +128,7 @@ public class WorkRepo extends BizBase {
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_TERMINAL_CODE", terminalCode));
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_DATE", date));
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_USER_NAME", userName));
-        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_OT_FLAG", otFlag));
+
 
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_LANGUAGE_CODE", langCode));
         input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_PROGRESS_GUID", guid));
