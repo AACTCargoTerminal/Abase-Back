@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 
-@Slf4j
 @RestController
 @RequestMapping("gear")
 @RequiredArgsConstructor
@@ -25,6 +24,12 @@ public class GearController {
                                                @RequestParam(required = false) String issueSeasonCode,
                                                @RequestParam(required = false) String applyStatus) {
         return gearService.getGearApplyL010_001(issueBaseYear, issueSeasonCode, applyStatus);
+    }
+
+    // 정기 일괄 신청 양식 받기
+    @GetMapping("/getGearApplyL010_002")
+    public ResponseDTO<?> getGearApplyL010_002(@RequestParam(required = false) String deptCode) {
+        return gearService.getGearApplyL010_002(deptCode);
     }
 
     // 신청 가능 정보
@@ -82,19 +87,13 @@ public class GearController {
         return gearService.setGearApplyM010_012(gearApplySid);
     }
 
-    // 정기 일괄 신청 양식 (팀장 · 부팀장 · 담당자 : 우리 팀 사람 + 품목 칸, 지난 사이즈 채움)
-    @GetMapping("/getGearApplyL010_002")
-    public ResponseDTO<?> getGearApplyL010_002(@RequestParam(required = false) String deptCode) {
-        return gearService.getGearApplyL010_002(deptCode);
-    }
-
-    // 정기 일괄 신청 (팀장 · 부팀장 · 담당자 : 양식 엑셀 업로드)
+    // 정기 일괄 신청 양식 올리기
     @PostMapping("/setGearApplyM010_013")
     public ResponseDTO<?> setGearApplyM010_013(@RequestBody GearDTO.RegularUploadDTO dto) {
         return gearService.setGearApplyM010_013(dto);
     }
 
-    // 신청 사이즈 변경 (본인, 정기 마감일 · 신규 · 교체 방문 예약 전까지)
+    // 신청 사이즈 변경
     @PostMapping("/setGearApplyM010_014")
     public ResponseDTO<?> setGearApplyM010_014(@RequestBody GearDTO.SizeChangeDTO dto) {
         return gearService.setGearApplyM010_014(dto);

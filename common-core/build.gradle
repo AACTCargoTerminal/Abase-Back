@@ -19,4 +19,5 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
     implementation 'org.springframework.session:spring-session-data-redis'
     implementation("org.mybatis.spring.boot:mybatis-spring-boot-starter:3.0.3")
+    api("org.apache.poi:poi-ooxml:5.4.1")
 }

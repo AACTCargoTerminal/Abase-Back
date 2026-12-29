@@ -26,6 +26,7 @@ public class GearRepo extends BizBase {
         input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_RESULT_CURSOR", ""));
         input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_DETAIL_CURSOR", ""));
         input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_DEPT_CURSOR", ""));
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_TYPE_CURSOR", ""));
         addCommonOut(input);
         return callProc("USR_GEAR_APPLY_L010.PHM_GEAR_APPLY_L010_001", input);
     }
@@ -109,27 +110,6 @@ public class GearRepo extends BizBase {
         return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_010", input);
     }
 
-    public DbDto setGearApplyM010_013(String deptCode, String targetUserId, String itemList,
-                                      String langCode, String guid, String userId, String ipAddr, String pgmId) {
-        List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
-        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_DEPT_CODE", deptCode));
-        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_TARGET_USER_ID", targetUserId));
-        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_ITEM_LIST", itemList));
-        addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
-        addCommonOut(input);
-        return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_013", input);
-    }
-
-    public DbDto setGearApplyM010_014(BigDecimal gearApplySid, String itemList,
-                                      String langCode, String guid, String userId, String ipAddr, String pgmId) {
-        List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
-        input.add(new DbTypeDTO(Type.DECIMAL, Inout.IN, "I_GEAR_APPLY_SID", gearApplySid));
-        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_ITEM_LIST", itemList));
-        addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
-        addCommonOut(input);
-        return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_014", input);
-    }
-
     public DbDto setGearApplyM010_011(BigDecimal gearApplySid, String visitDate, String visitTime, String langCode, String guid, String userId, String ipAddr, String pgmId) {
         List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
         input.add(new DbTypeDTO(Type.DECIMAL, Inout.IN, "I_GEAR_APPLY_SID", gearApplySid));
@@ -146,5 +126,28 @@ public class GearRepo extends BizBase {
         addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
         addCommonOut(input);
         return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_012", input);
+    }
+
+    public DbDto setGearApplyM010_013(String deptCode, String issueBaseYear, String issueSeasonCode, String targetUserId, String itemList,
+                                      String langCode, String guid, String userId, String ipAddr, String pgmId) {
+        List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
+        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_DEPT_CODE", deptCode));
+        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_ISSUE_BASE_YEAR", issueBaseYear));
+        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_ISSUE_SEASON_CODE", issueSeasonCode));
+        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_TARGET_USER_ID", targetUserId));
+        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_ITEM_LIST", itemList));
+        addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
+        addCommonOut(input);
+        return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_013", input);
+    }
+
+    public DbDto setGearApplyM010_014(BigDecimal gearApplySid, String itemList,
+                                      String langCode, String guid, String userId, String ipAddr, String pgmId) {
+        List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
+        input.add(new DbTypeDTO(Type.DECIMAL, Inout.IN, "I_GEAR_APPLY_SID", gearApplySid));
+        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_ITEM_LIST", itemList));
+        addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
+        addCommonOut(input);
+        return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_014", input);
     }
 }

@@ -8,13 +8,20 @@ import java.math.BigDecimal;
 public interface GearService {
 
     /**
-     * 내 피복 신청 목록 조회 (0 신청 + 가능 여부 · 지급일 / 1 품목 / 2 정기 일괄 부서)
+     * 내 피복 신청 목록 조회 (0 신청 + 가능 여부 · 지급일 / 1 품목 / 2 정기 일괄 부서 / 3 신청 유형 탭)
      * @param issueBaseYear 지급 기준연도 YYYY
      * @param issueSeasonCode 공통코드 GRSEA 회차
      * @param applyStatus 신청 상태 (APPLY, PARTIAL, ISSUED, CANCEL)
      * @return
      */
     ResponseDTO<?> getGearApplyL010_001(String issueBaseYear, String issueSeasonCode, String applyStatus);
+
+    /**
+     * 정기 일괄 신청 엑셀 양식 추출 (팀장 · 부팀장 · 담당자, POSTN VALUE5_CHAR Y)
+     * @param deptCode 공통코드 HRPAT 부서코드
+     * @return
+     */
+    ResponseDTO<?> getGearApplyL010_002(String deptCode);
 
     /**
      * 신청 가능 품목 조회 (지급기준 GRINI / GRREG)
@@ -76,13 +83,6 @@ public interface GearService {
      * @return
      */
     ResponseDTO<?> setGearApplyM010_012(BigDecimal gearApplySid);
-
-    /**
-     * 정기 일괄 신청 엑셀 양식 추출 (팀장 · 부팀장 · 담당자, POSTN VALUE5_CHAR Y)
-     * @param deptCode 공통코드 HRPAT 부서코드
-     * @return
-     */
-    ResponseDTO<?> getGearApplyL010_002(String deptCode);
 
     /**
      * 정기 일괄 신청 엑셀 업로드 (한 줄이라도 오류면 전체 롤백)
