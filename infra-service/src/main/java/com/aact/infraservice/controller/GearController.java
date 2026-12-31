@@ -98,4 +98,30 @@ public class GearController {
     public ResponseDTO<?> setGearApplyM010_014(@RequestBody GearDTO.SizeChangeDTO dto) {
         return gearService.setGearApplyM010_014(dto);
     }
+
+    // DEDUCT 퇴사 반납 예약
+
+    // 반납 예약 정보
+    @GetMapping("/getGearDeductM010_001")
+    public ResponseDTO<?> getGearDeductM010_001(@RequestParam(required = false) String targetUserId) {
+        return gearService.getGearDeductM010_001(targetUserId);
+    }
+
+    // 우리 부서 반납 대상자
+    @GetMapping("/getGearDeductM010_002")
+    public ResponseDTO<?> getGearDeductM010_002() {
+        return gearService.getGearDeductM010_002();
+    }
+
+    // 반납 예약 저장
+    @PostMapping("/setGearDeductM010_010")
+    public ResponseDTO<?> setGearDeductM010_010(@RequestBody GearDTO.ReturnSaveDTO dto) {
+        return gearService.setGearDeductM010_010(dto);
+    }
+
+    // 반납 예약 취소
+    @PostMapping("/setGearDeductM010_012")
+    public ResponseDTO<?> setGearDeductM010_012(@RequestBody GearDTO.ReturnCancelDTO dto) {
+        return gearService.setGearDeductM010_012(dto);
+    }
 }

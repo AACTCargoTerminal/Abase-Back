@@ -47,4 +47,29 @@ public class GearDTO {
     public record RegularUploadDTO(
             @JsonProperty("file") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*", label = "엑셀 파일") String file) {
     }
+
+    // setGearDeductM010_010 반납 예약 저장
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ReturnSaveDTO(
+            @JsonProperty("targetUserId") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs("") String targetUserId,
+            @JsonProperty("visitDate") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*", label = "방문일") String visitDate,
+            @JsonProperty("visitTime") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*", label = "방문시간") String visitTime,
+            @JsonProperty("itemArray") List<ReturnItemDTO> itemArray) {
+    }
+
+    // 반납 품목 한 줄 (tagQty 택 있는 수량)
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ReturnItemDTO(
+            @JsonProperty("itemCode") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*", label = "품목") String itemCode,
+            @JsonProperty("sizeCode") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*", label = "사이즈") String sizeCode,
+            @JsonProperty("returnQty") Integer returnQty,
+            @JsonProperty("tagQty") Integer tagQty) {
+    }
+
+    // setGearDeductM010_012 반납 예약 취소
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ReturnCancelDTO(
+            @JsonProperty("gearApplySid") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*", label = "신청번호") BigDecimal gearApplySid,
+            @JsonProperty("reason") @JsonDeserialize(using = EmptyAsSupport.EmptyAsDeserializer.class) @EmptyAsSupport.EmptyAs(value = "*", label = "취소 사유") String reason) {
+    }
 }

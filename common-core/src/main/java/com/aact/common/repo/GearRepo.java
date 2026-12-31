@@ -150,4 +150,44 @@ public class GearRepo extends BizBase {
         addCommonOut(input);
         return callProc("USR_GEAR_APPLY_M010.PHM_GEAR_APPLY_M010_014", input);
     }
+
+    public DbDto getGearDeductM010_001(String targetUserId, String langCode, String guid, String userId, String ipAddr, String pgmId) {
+        List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
+        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_TARGET_USER_ID", targetUserId));
+        addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_INFO_CURSOR", ""));
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_RESULT_CURSOR", ""));
+        addCommonOut(input);
+        return callProc("USR_GEAR_DEDUCT_M010.PHM_GEAR_DEDUCT_M010_001", input);
+    }
+
+    public DbDto getGearDeductM010_002(String langCode, String guid, String userId, String ipAddr, String pgmId) {
+        List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
+        addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
+        input.add(new DbTypeDTO(Type.CURSOR, Inout.OUT, "O_RESULT_CURSOR", ""));
+        addCommonOut(input);
+        return callProc("USR_GEAR_DEDUCT_M010.PHM_GEAR_DEDUCT_M010_002", input);
+    }
+
+    public DbDto setGearDeductM010_010(String targetUserId, String visitDate, String visitTime, String returnList,
+                                       String langCode, String guid, String userId, String ipAddr, String pgmId) {
+        List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
+        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_TARGET_USER_ID", targetUserId));
+        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_VISIT_DATE", visitDate));
+        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_VISIT_TIME", visitTime));
+        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_RETURN_LIST", returnList));
+        addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
+        input.add(new DbTypeDTO(Type.VARCHAR, Inout.OUT, "O_GEAR_APPLY_SID", ""));
+        addCommonOut(input);
+        return callProc("USR_GEAR_DEDUCT_M010.PHM_GEAR_DEDUCT_M010_010", input);
+    }
+
+    public DbDto setGearDeductM010_012(BigDecimal gearApplySid, String reason, String langCode, String guid, String userId, String ipAddr, String pgmId) {
+        List<DbTypeDTO> input = new ArrayList<DbTypeDTO>();
+        input.add(new DbTypeDTO(Type.DECIMAL, Inout.IN, "I_GEAR_APPLY_SID", gearApplySid));
+        input.add(new DbTypeDTO(Type.VARCHAR, Inout.IN, "I_REASON", reason));
+        addCommonIn(input, langCode, guid, userId, ipAddr, pgmId);
+        addCommonOut(input);
+        return callProc("USR_GEAR_DEDUCT_M010.PHM_GEAR_DEDUCT_M010_012", input);
+    }
 }

@@ -298,6 +298,82 @@ public class GearServiceImpl extends ServiceBase implements GearService {
         });
     }
 
+    @Override
+    public ResponseDTO<?> getGearDeductM010_001(String targetUserId) {
+        ClsUserInfo info = UserContext.get();
+        GearRepo repo = new GearRepo();
+
+        return execute(repo, () -> {
+            DbDto dbRet = repo.getGearDeductM010_001(targetUserId,
+                    info.getUserLang(), Util.getGUID(), info.getUserId(), info.getUserIpAddress(), info.getPgmId());
+
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getGearDeductM010_001", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
+        });
+    }
+
+    @Override
+    public ResponseDTO<?> getGearDeductM010_002() {
+        ClsUserInfo info = UserContext.get();
+        GearRepo repo = new GearRepo();
+
+        return execute(repo, () -> {
+            DbDto dbRet = repo.getGearDeductM010_002(info.getUserLang(), Util.getGUID(), info.getUserId(), info.getUserIpAddress(), info.getPgmId());
+
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("getGearDeductM010_002", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
+        });
+    }
+
+    @Override
+    public ResponseDTO<?> setGearDeductM010_010(GearDTO.ReturnSaveDTO dto) {
+        ClsUserInfo info = UserContext.get();
+        GearRepo repo = new GearRepo();
+
+        return execute(repo, () -> {
+            if (dto.itemArray() == null || dto.itemArray().isEmpty()) {
+                throw new BizException("setGearDeductM010_010", "반납할 품목이 없습니다.");
+            }
+            // 품목:사이즈:반납 수량:택 수량
+            String returnList = dto.itemArray().stream()
+                    .map(r -> r.itemCode() + ":" + r.sizeCode() + ":" + (r.returnQty() == null ? 0 : r.returnQty()) + ":" + (r.tagQty() == null ? 0 : r.tagQty()))
+                    .collect(Collectors.joining(","));
+
+            DbDto dbRet = repo.setGearDeductM010_010(dto.targetUserId(), dto.visitDate(), dto.visitTime(), returnList,
+                    info.getUserLang(), Util.getGUID(), info.getUserId(), info.getUserIpAddress(), info.getPgmId());
+
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("setGearDeductM010_010", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.<Map<String, Object>>builder().errFlag("N").errMsg(dbRet.getErrMsg())
+                    .data(dbRet.getRetObj()).build();
+        });
+    }
+
+    @Override
+    public ResponseDTO<?> setGearDeductM010_012(GearDTO.ReturnCancelDTO dto) {
+        ClsUserInfo info = UserContext.get();
+        GearRepo repo = new GearRepo();
+
+        return execute(repo, () -> {
+            DbDto dbRet = repo.setGearDeductM010_012(dto.gearApplySid(), dto.reason(),
+                    info.getUserLang(), Util.getGUID(), info.getUserId(), info.getUserIpAddress(), info.getPgmId());
+
+            if(dbRet.getErrFlag().equals("Y")){
+                throw new BizException("setGearDeductM010_012", dbRet.getErrMsg());
+            }
+
+            return ResponseDTO.setSuc(dbRet);
+        });
+    }
+
     // 정기 양식 채우기
     private static void makeRegular(XSSFWorkbook wb, String deptCode, List<Map<String, Object>> rows, List<Map<String, Object>> items,
                                     List<Map<String, Object>> sizes, List<Map<String, Object>> appliedRows) {
